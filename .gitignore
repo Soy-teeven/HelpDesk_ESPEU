@@ -4,5 +4,9 @@
 /storage/*.log
 /storage/qrcodes/
 /storage/exportaciones/
-/informe/*.pdf
+/informe/
+/IA_Proyectos/
+.obsidian/
+AI_MEMORY*.md
+/otter.jpeg
 !.gitkeep

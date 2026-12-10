@@ -4,7 +4,7 @@ Sistema web de Mesa de Ayuda y gestión de tickets TI con MongoDB, SLA, QR y rep
 
 ## Requisito de continuidad
 
-Antes de realizar cambios, leer [AI_MEMORY_REQUIRED.md](AI_MEMORY_REQUIRED.md).
+Antes de realizar cambios, consulta la memoria local de Obsidian del proyecto si tu equipo te la ha compartido.
 
 ## Entorno local
 
