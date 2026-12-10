@@ -99,25 +99,48 @@ final class TicketController
             throw new InvalidArgumentException('Ticket no encontrado.');
         }
 
-        $changes = ['actualizadoEn' => new UTCDateTime()];
+        $now = new UTCDateTime();
+        $changes = ['actualizadoEn' => $now];
+        $unset = [];
+        $history = null;
+        $oldState = (string) $ticket->estado;
+        $newState = $oldState;
+        $wasFinished = in_array($oldState, ['resuelto', 'cerrado'], true);
         if (isset($data['estado'])) {
             $state = strtolower((string) $data['estado']);
             if (!in_array($state, self::STATES, true)) {
                 throw new InvalidArgumentException('El estado no es válido.');
             }
+            $newState = $state;
             $changes['estado'] = $state;
-            if ($state === 'resuelto') {
-                $changes['resueltoEn'] = new UTCDateTime();
-            }
-            if ($state === 'cerrado') {
-                $changes['cerradoEn'] = new UTCDateTime();
-            }
         }
         if (isset($data['prioridad'])) {
             $priority = strtolower((string) $data['prioridad']);
             $this->sla->hoursFor($priority);
-            $changes['prioridad'] = $priority;
-            $changes['venceEn'] = $this->sla->dueAt($ticket->creadoEn, $priority);
+            if ($wasFinished && $priority !== (string) $ticket->prioridad) {
+                throw new InvalidArgumentException('Para cambiar la prioridad de un ticket finalizado, primero debes reabrirlo.');
+            }
+            if ($priority !== (string) $ticket->prioridad) {
+                $changes['prioridad'] = $priority;
+                $changes['venceEn'] = $this->sla->dueAt($ticket->creadoEn, $priority);
+            }
+        }
+        $isFinished = in_array($newState, ['resuelto', 'cerrado'], true);
+        if (!$wasFinished && $isFinished) {
+            $dueAt = $changes['venceEn'] ?? $ticket->venceEn;
+            $priorityAtResolution = $changes['prioridad'] ?? $ticket->prioridad;
+            $compliant = (float) $now->toDateTime()->format('U.u') <= (float) $dueAt->toDateTime()->format('U.u');
+            $changes['resueltoEn'] = $now;
+            $changes['slaResolucion'] = ['resultado' => $compliant ? 'cumplido' : 'incumplido', 'prioridad' => $priorityAtResolution, 'venceEn' => $dueAt];
+            $history = ['evento' => 'resolucion', 'fecha' => $now, 'resultado' => $compliant ? 'cumplido' : 'incumplido', 'prioridad' => $priorityAtResolution, 'venceEn' => $dueAt];
+        } elseif ($wasFinished && !$isFinished) {
+            $history = ['evento' => 'reapertura', 'fecha' => $now];
+            $unset = ['resueltoEn', 'cerradoEn', 'slaResolucion'];
+        }
+        if ($newState === 'cerrado' && $oldState !== 'cerrado') {
+            $changes['cerradoEn'] = $now;
+        } elseif ($oldState === 'cerrado' && $newState !== 'cerrado' && !in_array('cerradoEn', $unset, true)) {
+            $unset[] = 'cerradoEn';
         }
         if (array_key_exists('tecnicoId', $data)) {
             $tech = $this->users->findById((string) $data['tecnicoId']);
@@ -127,7 +150,7 @@ final class TicketController
             $changes['tecnico'] = ['id' => (string) $tech->_id, 'nombre' => $tech->nombre, 'email' => $tech->email];
         }
 
-        $this->tickets->update($id, $changes);
+        $this->tickets->update($id, $changes, $unset, $history);
         $updated = $this->tickets->findById($id);
         return $this->serialize($updated);
     }
@@ -193,12 +216,25 @@ final class TicketController
             'comentarios' => $comments,
             'creadoEn' => $this->date($ticket->creadoEn),
             'actualizadoEn' => $this->date($ticket->actualizadoEn),
-            'sla' => $this->sla->status($ticket->venceEn, $ticket->prioridad),
+            'sla' => $this->sla->status($ticket->venceEn, $ticket->prioridad) + [
+                'resultado' => $this->resolutionResult($ticket),
+            ],
         ];
     }
 
     private function date(UTCDateTime $date): string
     {
         return $date->toDateTime()->format(DATE_ATOM);
+    }
+
+    private function resolutionResult(object $ticket): ?string
+    {
+        if (!in_array($ticket->estado, ['resuelto', 'cerrado'], true)) return null;
+        if (isset($ticket->slaResolucion->resultado)) return (string) $ticket->slaResolucion->resultado;
+        // Compatibilidad con tickets antiguos que registraron resolución, sin inventar fechas ausentes.
+        if (isset($ticket->resueltoEn) && $ticket->resueltoEn instanceof UTCDateTime) {
+            return (float) $ticket->resueltoEn->toDateTime()->format('U.u') <= (float) $ticket->venceEn->toDateTime()->format('U.u') ? 'cumplido' : 'incumplido';
+        }
+        return null;
     }
 }

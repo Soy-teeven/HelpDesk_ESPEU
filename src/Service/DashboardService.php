@@ -22,11 +22,11 @@ final class DashboardService
         ])->toArray();
         // Solo los tickets resueltos cuentan para el cumplimiento histórico.
         $sla = $tickets->aggregate([
-            ['$match' => ['resueltoEn' => ['$type' => 'date'], 'venceEn' => ['$type' => 'date']]],
+            ['$match' => ['estado' => ['$in' => ['resuelto', 'cerrado']], 'resueltoEn' => ['$type' => 'date'], 'venceEn' => ['$type' => 'date']]],
             ['$group' => [
                 '_id' => ['$dateToString' => ['format' => '%Y-%m', 'date' => '$resueltoEn', 'timezone' => 'America/Guayaquil']],
-                'cumplidos' => ['$sum' => ['$cond' => [['$lte' => ['$resueltoEn', '$venceEn']], 1, 0]]],
-                'incumplidos' => ['$sum' => ['$cond' => [['$gt' => ['$resueltoEn', '$venceEn']], 1, 0]]],
+                'cumplidos' => ['$sum' => ['$cond' => [['$eq' => [['$ifNull' => ['$slaResolucion.resultado', ['$cond' => [['$lte' => ['$resueltoEn', '$venceEn']], 'cumplido', 'incumplido']]]], 'cumplido']], 1, 0]]],
+                'incumplidos' => ['$sum' => ['$cond' => [['$eq' => [['$ifNull' => ['$slaResolucion.resultado', ['$cond' => [['$lte' => ['$resueltoEn', '$venceEn']], 'cumplido', 'incumplido']]]], 'incumplido']], 1, 0]]],
             ]],
             ['$sort' => ['_id' => 1]],
         ])->toArray();

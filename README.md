@@ -35,6 +35,8 @@ C:\xampp\php\php.exe scripts/create_admin.php "Tu nombre" correo@ejemplo.com "Un
 
 Los tickets calculan automáticamente el SLA: crítica 2 h, alta 4 h, media 12 h y baja 24 h. El indicador usa verde cuando queda más del 25% del tiempo, amarillo en el último 25% y rojo al vencer.
 
+El plazo se calcula desde la creación del ticket. Al resolverlo o cerrarlo directamente se guarda si cumplió el plazo y la prioridad vigente; cerrar un ticket ya resuelto conserva ese resultado. Al reabrirlo se mantiene el historial y el plazo vuelve a calcularse desde la creación original. Para cambiar la prioridad de un ticket finalizado es necesario reabrirlo primero. Los tickets antiguos sin fecha de resolución se muestran sin resultado histórico.
+
 ## Uso del QR con celular
 
 1. Inicia Apache desde XAMPP y asegúrate de que MongoDB esté en ejecución.

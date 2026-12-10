@@ -23,8 +23,8 @@ function priorityIndicator(ticket) {
 function slaIndicator(ticket) {
   const done = ['resuelto', 'cerrado'].includes(ticket.estado);
   const slaLabels = { verde: 'Dentro del plazo', amarillo: 'Próximo a vencer', rojo: 'Plazo vencido' };
-  const slaClass = done ? 'text-bg-secondary' : ({ verde: 'text-bg-success', amarillo: 'text-bg-warning', rojo: 'text-bg-danger' }[ticket.sla.semaforo] || 'text-bg-secondary');
-  const slaLabel = done ? 'SLA: ticket finalizado' : `SLA: ${slaLabels[ticket.sla.semaforo] || 'No disponible'}`;
+  const slaClass = done ? ({ cumplido: 'text-bg-success', incumplido: 'text-bg-danger' }[ticket.sla.resultado] || 'text-bg-secondary') : ({ verde: 'text-bg-success', amarillo: 'text-bg-warning', rojo: 'text-bg-danger' }[ticket.sla.semaforo] || 'text-bg-secondary');
+  const slaLabel = done ? ({ cumplido: 'SLA: cumplido', incumplido: 'SLA: incumplido' }[ticket.sla.resultado] || 'SLA: sin registro de resolución') : `SLA: ${slaLabels[ticket.sla.semaforo] || 'No disponible'}`;
   return `<span class="badge ${slaClass}">${slaLabel}</span>`;
 }
 function ticketIndicators(ticket) { return `<div class="ticket-indicators">${priorityIndicator(ticket)}${slaIndicator(ticket)}</div>`; }
