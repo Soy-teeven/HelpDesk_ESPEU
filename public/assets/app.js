@@ -1,5 +1,18 @@
 const state = { user: null, assets: [], tickets: [], scanner: null, scanning: false, startingScanner: false };
 const $ = (selector) => document.querySelector(selector);
+let floatingFieldId = 0;
+function addFloatingLabels(container) {
+  container.querySelectorAll('input.form-control[placeholder]:not([type="hidden"]), textarea.form-control[placeholder]').forEach((field) => {
+    if (field.closest('.floating-field')) return;
+    const text = field.getAttribute('placeholder');
+    const wrapper = document.createElement('div'); wrapper.className = 'floating-field';
+    field.before(wrapper); wrapper.append(field);
+    field.id ||= `floating-field-${++floatingFieldId}`;
+    field.placeholder = ' ';
+    field.classList.remove('mb-2', 'mb-3');
+    const label = document.createElement('label'); label.htmlFor = field.id; label.textContent = text; wrapper.append(label);
+  });
+}
 const mobileToken = new URLSearchParams(location.search).get('enlace');
 let phonePoll;
 
@@ -81,6 +94,7 @@ async function openTicket(id) {
   const detail = $('#ticket-detail');
   detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border rounded p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
   const oldBadge = detail.querySelector(':scope > div:first-child > .badge'); if (oldBadge) oldBadge.outerHTML = ticketIndicators(ticket);
+  addFloatingLabels(detail);
   $('#ticket-modal')._modal ??= new bootstrap.Modal('#ticket-modal'); $('#ticket-modal')._modal.show();
   if (ticket.estado === 'cerrado') { const link = document.createElement('a'); link.className = 'btn btn-outline-secondary btn-sm mb-3'; link.href = `api/tickets/${ticket.id}/acta`; link.textContent = 'Descargar acta de cierre PDF'; detail.prepend(link); }
 }
@@ -203,4 +217,9 @@ $('#qr-photo').addEventListener('change', async (event) => {
   } finally { input.value = ''; }
 });
 
+addFloatingLabels(document);
+for (const [selector, text] of [['#asset-form select[name="tipo"]', 'Tipo de equipo'], ['#asset-form select[name="estado"]', 'Estado del equipo'], ['#ticket-form select[name="prioridad"]', 'Prioridad']]) {
+  const field = $(selector); const label = document.createElement('label');
+  field.id ||= `floating-field-${++floatingFieldId}`; label.htmlFor = field.id; label.className = 'form-label small mt-1'; label.textContent = text; field.before(label);
+}
 if (mobileToken) { $('#auth-view').classList.add('d-none'); $('#app-view').classList.add('d-none'); $('#mobile-link-view').classList.remove('d-none'); } else { (async () => { try { state.user = (await api('api/auth/me')).user; showApp(); } catch { showAuth(); } })(); }

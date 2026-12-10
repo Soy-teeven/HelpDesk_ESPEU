@@ -19,3 +19,10 @@ body { min-height: 100vh; }
 .priority-low { background: #eaecf0; color: #344054; }
 .ticket-card { cursor: pointer; }
 .comment-box { background: var(--bs-tertiary-bg); border-radius: .5rem; }
+
+.floating-field { position: relative; margin: 1rem 0 1.2rem; }
+.floating-field .form-control { min-height: 3rem; }
+.floating-field label { position: absolute; top: 1.5rem; left: .7rem; max-width: calc(100% - 1.4rem); padding: 0 .3rem; color: #5e6671; background: var(--bs-body-bg, #fff); transform: translateY(-50%); transition: top .16s ease, font-size .16s ease, color .16s ease; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.floating-field .form-control:focus + label,
+.floating-field .form-control:not(:placeholder-shown) + label { top: 0; font-size: .75rem; color: #315b96; }
+@media (prefers-reduced-motion: reduce) { .floating-field label { transition: none; } }
