@@ -33,6 +33,8 @@ C:\xampp\php\php.exe scripts/create_admin.php "Tu nombre" correo@ejemplo.com "Un
 - `GET|POST /api/activos`, `PUT|PATCH|DELETE /api/activos/{id}`, `GET /api/activos?codigo=...`.
 - `GET|POST /api/tickets`, `GET|PATCH /api/tickets/{id}`, `POST /api/tickets/{id}/comentarios`.
 
+La colección [HelpDesk ESPEU para Postman](docs/HelpDesk_ESPEU.postman_collection.json) permite probar las consultas principales. Impórtala, define la variable `password`, inicia sesión y completa `ticketId` para consultar un ticket o descargar su acta. No guardes contraseñas reales en la colección compartida.
+
 Los tickets calculan automáticamente el SLA: crítica 2 h, alta 4 h, media 12 h y baja 24 h. El indicador usa verde cuando queda más del 25% del tiempo, amarillo en el último 25% y rojo al vencer.
 
 Al seleccionar o escanear un activo en «Nuevo ticket» se muestra su historial: el personal ve todos los tickets del equipo y el usuario final solo los suyos. Desde «Activos» el personal puede crear, editar o eliminar equipos; para conservar la trazabilidad, un activo con tickets asociados no se puede eliminar ni cambiar de código.

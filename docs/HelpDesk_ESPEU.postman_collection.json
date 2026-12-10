@@ -1,0 +1,39 @@
+{
+  "info": {
+    "name": "HelpDesk ESPEU - API",
+    "description": "Pruebas de la API local. Inicie sesión antes de consultar rutas protegidas; Postman conserva la cookie de sesión. Cambie los identificadores y datos de ejemplo por los de su entorno.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost/ESPE/HelpDesk_ESPEU/public/api" },
+    { "key": "email", "value": "admin.demo@espeu.local" },
+    { "key": "password", "value": "" },
+    { "key": "activoCodigo", "value": "ACT-LAB01-001" },
+    { "key": "ticketId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Estado del servicio",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Servicio disponible', () => pm.response.to.have.status(200));", "pm.test('MongoDB responde', () => pm.expect(pm.response.json().database).to.eql(true));"] } }]
+    },
+    {
+      "name": "Iniciar sesión",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{baseUrl}}/auth/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Inicio de sesión correcto', () => pm.response.to.have.status(200));"] } }]
+    },
+    { "name": "Usuario actual", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } },
+    { "name": "Listar activos", "request": { "method": "GET", "url": "{{baseUrl}}/activos" } },
+    { "name": "Crear activo (personal)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"codigo\": \"ACT-PRUEBA-001\",\n  \"tipo\": \"Laptop\",\n  \"nombre\": \"Equipo de prueba\",\n  \"ubicacion\": \"Laboratorio\"\n}" }, "url": "{{baseUrl}}/activos" } },
+    { "name": "Consultar activo por código", "request": { "method": "GET", "url": "{{baseUrl}}/activos?codigo={{activoCodigo}}" } },
+    { "name": "Listar tickets", "request": { "method": "GET", "url": "{{baseUrl}}/tickets" } },
+    { "name": "Crear ticket", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"activoCodigo\": \"{{activoCodigo}}\",\n  \"titulo\": \"Falla de prueba\",\n  \"descripcion\": \"Descripción de la incidencia de prueba.\",\n  \"prioridad\": \"media\"\n}" }, "url": "{{baseUrl}}/tickets" } },
+    { "name": "Historial de un activo", "request": { "method": "GET", "url": "{{baseUrl}}/tickets?activoCodigo={{activoCodigo}}" } },
+    { "name": "Consultar ticket", "request": { "method": "GET", "url": "{{baseUrl}}/tickets/{{ticketId}}" } },
+    { "name": "Añadir comentario", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"mensaje\": \"Seguimiento de la incidencia.\"}" }, "url": "{{baseUrl}}/tickets/{{ticketId}}/comentarios" } },
+    { "name": "Cambiar estado (personal)", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"estado\": \"en_proceso\"}" }, "url": "{{baseUrl}}/tickets/{{ticketId}}" } },
+    { "name": "Indicadores del dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard" } },
+    { "name": "Acta PDF de ticket cerrado", "request": { "method": "GET", "url": "{{baseUrl}}/tickets/{{ticketId}}/acta" } },
+    { "name": "Cerrar sesión", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" } }
+  ]
+}
