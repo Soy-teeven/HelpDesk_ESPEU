@@ -61,6 +61,36 @@ $requireStaff = static function () use ($requireUser): array {
 };
 
 try {
+    if ($path === '/api/enlace-movil' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $user = $requireUser();
+        $token = bin2hex(random_bytes(32));
+        $links = $app['database']->database()->selectCollection('enlaces_moviles');
+        $links->createIndex(['expiresAt' => 1], ['expireAfterSeconds' => 0]);
+        $links->insertOne(['tokenHash' => hash('sha256', $token), 'userId' => $user['id'], 'expiresAt' => new \MongoDB\BSON\UTCDateTime((time() + 300) * 1000), 'codigo' => null]);
+        JsonResponse::send(['token' => $token, 'vigenciaSegundos' => 300], 201);
+    }
+    if ($path === '/api/enlace-movil/recibir' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $data = Request::json();
+        $token = $data['token'] ?? '';
+        $codigo = $data['codigo'] ?? '';
+        if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token) || !is_string($codigo) || !preg_match('/^[A-Z0-9-]{5,60}$/', $codigo) || $assets->byCode($codigo) === null) {
+            JsonResponse::send(['error' => 'Código de activo o enlace inválido.'], 422);
+        }
+        $result = $app['database']->database()->selectCollection('enlaces_moviles')->updateOne(['tokenHash' => hash('sha256', $token), 'expiresAt' => ['$gt' => new \MongoDB\BSON\UTCDateTime()], 'codigo' => null], ['$set' => ['codigo' => $codigo]]);
+        if ($result->getModifiedCount() !== 1) JsonResponse::send(['error' => 'El enlace venció o ya fue utilizado.'], 410);
+        JsonResponse::send(['message' => 'Código enviado a la computadora.']);
+    }
+    if ($path === '/api/enlace-movil/resultado' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $user = $requireUser();
+        $token = Request::json()['token'] ?? '';
+        if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token)) JsonResponse::send(['error' => 'Enlace inválido.'], 422);
+        $collection = $app['database']->database()->selectCollection('enlaces_moviles');
+        $filter = ['tokenHash' => hash('sha256', $token), 'userId' => $user['id'], 'expiresAt' => ['$gt' => new \MongoDB\BSON\UTCDateTime()]];
+        $link = $collection->findOne($filter);
+        if ($link === null) JsonResponse::send(['error' => 'El enlace venció. Genera otro.'], 410);
+        if ($link->codigo !== null) { $collection->deleteOne($filter); JsonResponse::send(['codigo' => $link->codigo]); }
+        JsonResponse::send(['codigo' => null]);
+    }
     if ($path === '/api/dashboard' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         $requireStaff();
         JsonResponse::send((new DashboardService($app['database']))->metrics());

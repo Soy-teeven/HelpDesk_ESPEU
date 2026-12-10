@@ -1,5 +1,7 @@
 const state = { user: null, assets: [], scanner: null, scanning: false, startingScanner: false };
 const $ = (selector) => document.querySelector(selector);
+const mobileToken = new URLSearchParams(location.search).get('enlace');
+let phonePoll;
 
 async function api(path, options = {}) {
   const response = await fetch(path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }, ...options });
@@ -63,10 +65,10 @@ async function startScanner() {
   if (typeof Html5Qrcode === 'undefined') throw new Error('No se pudo cargar el lector QR. Comprueba la conexión a internet.');
   state.startingScanner = true;
   try {
-  $('#scanner').classList.remove('d-none'); $('#scanner-status').textContent = 'Solicitando cámara…';
+  $('#scanner').classList.remove('d-none'); $('#close-scanner').classList.remove('d-none'); $('#scanner-status').textContent = 'Solicitando cámara…';
   if (state.scanner) await state.scanner.clear().catch(() => {});
   state.scanner = new Html5Qrcode('scanner');
-  await state.scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (decodedText) => { if (!state.scanning) return; state.scanning = false; await state.scanner.stop(); $('#scanner').classList.add('d-none'); selectAsset(decodedText.trim().toUpperCase()); }, () => {});
+  await state.scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (decodedText) => { if (!state.scanning) return; state.scanning = false; await state.scanner.stop(); $('#scanner').classList.add('d-none'); $('#close-scanner').classList.add('d-none'); selectAsset(decodedText.trim().toUpperCase()); }, () => {});
   state.scanning = true;
   $('#scanner-status').textContent = 'Apunta la cámara al QR del activo.';
   } finally { state.startingScanner = false; }
@@ -83,6 +85,24 @@ $('#app-tabs').addEventListener('click', (event) => { if (event.target.dataset.v
 $('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo crear el ticket.'), 'danger'); } finally { button.disabled = false; } });
 $('#asset-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const asset = (await api('api/activos', { method: 'POST', body: JSON.stringify(formData(form)) })).asset; form.reset(); await loadAssets(); notice(`Activo ${escapeHtml(asset.codigo)} registrado y QR generado.`); } catch (error) { notice(escapeHtml(error.message || 'No se pudo registrar el activo.'), 'danger'); } });
 $('#open-scanner').addEventListener('click', () => startScanner().catch((error) => { $('#scanner-status').textContent = 'La cámara no pudo iniciarse.'; notice(escapeHtml(error?.message || 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.'), 'danger'); }));
+const closeScanner = document.createElement('button'); closeScanner.id = 'close-scanner'; closeScanner.type = 'button'; closeScanner.className = 'btn btn-outline-secondary btn-sm d-none mb-2'; closeScanner.textContent = '✕ Cerrar cámara'; $('#scanner').before(closeScanner);
+closeScanner.addEventListener('click', async () => { if (state.startingScanner) { $('#scanner-status').textContent = 'Espera a que termine de iniciarse la cámara.'; return; } if (state.scanning) { state.scanning = false; await state.scanner.stop(); } $('#scanner').classList.add('d-none'); closeScanner.classList.add('d-none'); $('#scanner-status').textContent = 'Cámara cerrada.'; });
+const phoneButton = document.createElement('button'); phoneButton.type = 'button'; phoneButton.className = 'btn btn-outline-primary btn-sm mb-3'; phoneButton.textContent = 'Escanear con celular'; $('#scanner').before(phoneButton);
+phoneButton.addEventListener('click', () => bootstrap.Modal.getOrCreateInstance($('#phone-modal')).show());
+$('#phone-modal').addEventListener('hidden.bs.modal', () => { clearInterval(phonePoll); $('#phone-link-result').textContent = ''; });
+$('#create-phone-link').addEventListener('click', async () => {
+  const host = $('#phone-host').value.trim();
+  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.split('.').some((part) => Number(part) > 255)) { $('#phone-link-result').textContent = 'Introduce una dirección IPv4 válida.'; return; }
+  try {
+    clearInterval(phonePoll);
+    const { token } = await api('api/enlace-movil', { method: 'POST' });
+    const url = new URL(location.href); url.hostname = host; url.search = ''; url.searchParams.set('enlace', token); url.hash = '';
+    const link = document.createElement('a'); link.href = url.href; link.textContent = url.href; link.className = 'd-block text-break';
+    const result = $('#phone-link-result'); result.replaceChildren('Abre este enlace en el celular: ', link);
+    phonePoll = setInterval(async () => { try { const response = await api('api/enlace-movil/resultado', { method: 'POST', body: JSON.stringify({ token }) }); if (response.codigo) { clearInterval(phonePoll); bootstrap.Modal.getInstance($('#phone-modal')).hide(); selectAsset(response.codigo); notice('Código recibido del celular.'); } } catch (error) { clearInterval(phonePoll); result.textContent = error.message; } }, 2000);
+  } catch (error) { $('#phone-link-result').textContent = error.message || 'No se pudo crear el enlace.'; }
+});
+$('#mobile-qr-photo').addEventListener('change', async (event) => { const input = event.currentTarget; const file = input.files[0]; if (!file) return; const status = $('#mobile-link-status'); try { if (!/^[a-f0-9]{64}$/.test(mobileToken || '')) throw new Error('Enlace inválido. Genera uno nuevo en la computadora.'); if (typeof Html5Qrcode === 'undefined') throw new Error('No se pudo cargar el lector QR. Comprueba la conexión a internet.'); const reader = new Html5Qrcode('mobile-reader'); const code = await reader.scanFile(file, false); await reader.clear(); await api('api/enlace-movil/recibir', { method: 'POST', body: JSON.stringify({ token: mobileToken, codigo: code.trim().toUpperCase() }) }); status.textContent = 'Código enviado a la computadora. Ya puedes regresar a ella.'; input.disabled = true; } catch (error) { status.textContent = error?.message || 'No se pudo leer el QR. Enfoca bien el código e intenta otra vez.'; } finally { input.value = ''; } });
 $('#qr-photo').addEventListener('change', async (event) => {
   const input = event.currentTarget;
   const file = input.files[0];
@@ -100,4 +120,4 @@ $('#qr-photo').addEventListener('change', async (event) => {
   } finally { input.value = ''; }
 });
 
-(async () => { try { state.user = (await api('api/auth/me')).user; showApp(); } catch { showAuth(); } })();
+if (mobileToken) { $('#auth-view').classList.add('d-none'); $('#app-view').classList.add('d-none'); $('#mobile-link-view').classList.remove('d-none'); } else { (async () => { try { state.user = (await api('api/auth/me')).user; showApp(); } catch { showAuth(); } })(); }
