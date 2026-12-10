@@ -1,0 +1,6 @@
+/.env
+/vendor/
+/storage/*.pdf
+/storage/*.log
+/storage/qrcodes/
+!.gitkeep

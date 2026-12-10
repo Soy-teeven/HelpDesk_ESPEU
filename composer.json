@@ -1,0 +1,22 @@
+{
+  "name": "espeu/helpdesk-espeu",
+  "description": "Mesa de Ayuda y gestión de tickets TI con SLA y QR.",
+  "type": "project",
+  "require": {
+    "php": ">=8.2",
+    "ext-mongodb": "*",
+    "dompdf/dompdf": "^3.1",
+    "endroid/qr-code": "^6.0",
+    "mongodb/mongodb": "^2.1",
+    "vlucas/phpdotenv": "^5.6"
+  },
+  "autoload": {
+    "psr-4": {
+      "HelpDesk\\": "src/"
+    }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true
+  }
+}

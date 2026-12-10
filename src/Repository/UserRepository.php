@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HelpDesk\Repository;
+
+use HelpDesk\Infrastructure\MongoConnection;
+use MongoDB\BSON\ObjectId;
+use MongoDB\Collection;
+
+final class UserRepository
+{
+    private Collection $collection;
+
+    public function __construct(MongoConnection $connection)
+    {
+        $this->collection = $connection->database()->selectCollection('usuarios');
+    }
+
+    /** @return object|null */
+    public function findByEmail(string $email): ?object
+    {
+        return $this->collection->findOne(['email' => mb_strtolower($email)]);
+    }
+
+    /** @return object|null */
+    public function findById(string $id): ?object
+    {
+        if (!preg_match('/^[a-f\d]{24}$/i', $id)) {
+            return null;
+        }
+
+        return $this->collection->findOne(['_id' => new ObjectId($id)]);
+    }
+
+    public function create(string $name, string $email, string $password, string $role = 'usuario'): string
+    {
+        $result = $this->collection->insertOne([
+            'nombre' => trim($name),
+            'email' => mb_strtolower(trim($email)),
+            'passwordHash' => password_hash($password, PASSWORD_DEFAULT),
+            'rol' => $role,
+            'activo' => true,
+            'creadoEn' => new \MongoDB\BSON\UTCDateTime(),
+        ]);
+
+        return (string) $result->getInsertedId();
+    }
+}
