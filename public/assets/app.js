@@ -88,17 +88,15 @@ $('#open-scanner').addEventListener('click', () => startScanner().catch((error) 
 const closeScanner = document.createElement('button'); closeScanner.id = 'close-scanner'; closeScanner.type = 'button'; closeScanner.className = 'btn btn-outline-secondary btn-sm d-none mb-2'; closeScanner.textContent = '✕ Cerrar cámara'; $('#scanner').before(closeScanner);
 closeScanner.addEventListener('click', async () => { if (state.startingScanner) { $('#scanner-status').textContent = 'Espera a que termine de iniciarse la cámara.'; return; } if (state.scanning) { state.scanning = false; await state.scanner.stop(); } $('#scanner').classList.add('d-none'); closeScanner.classList.add('d-none'); $('#scanner-status').textContent = 'Cámara cerrada.'; });
 const phoneButton = document.createElement('button'); phoneButton.type = 'button'; phoneButton.className = 'btn btn-outline-primary btn-sm mb-3'; phoneButton.textContent = 'Escanear con celular'; $('#scanner').before(phoneButton);
-phoneButton.addEventListener('click', () => bootstrap.Modal.getOrCreateInstance($('#phone-modal')).show());
+phoneButton.addEventListener('click', () => { bootstrap.Modal.getOrCreateInstance($('#phone-modal')).show(); $('#create-phone-link').click(); });
 $('#phone-modal').addEventListener('hidden.bs.modal', () => { clearInterval(phonePoll); $('#phone-link-result').textContent = ''; });
 $('#create-phone-link').addEventListener('click', async () => {
-  const host = $('#phone-host').value.trim();
-  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.split('.').some((part) => Number(part) > 255)) { $('#phone-link-result').textContent = 'Introduce una dirección IPv4 válida.'; return; }
   try {
     clearInterval(phonePoll);
-    const { token } = await api('api/enlace-movil', { method: 'POST' });
-    const url = new URL(location.href); url.hostname = host; url.search = ''; url.searchParams.set('enlace', token); url.hash = '';
-    const link = document.createElement('a'); link.href = url.href; link.textContent = url.href; link.className = 'd-block text-break';
-    const result = $('#phone-link-result'); result.replaceChildren('Abre este enlace en el celular: ', link);
+    const result = $('#phone-link-result'); result.textContent = 'Preparando código de conexión…';
+    const { token, qr } = await api('api/enlace-movil', { method: 'POST' });
+    const image = document.createElement('img'); image.src = qr; image.alt = 'Código para conectar el celular'; image.className = 'img-fluid d-block mx-auto'; image.style.maxWidth = '280px';
+    result.replaceChildren(image);
     phonePoll = setInterval(async () => { try { const response = await api('api/enlace-movil/resultado', { method: 'POST', body: JSON.stringify({ token }) }); if (response.codigo) { clearInterval(phonePoll); bootstrap.Modal.getInstance($('#phone-modal')).hide(); selectAsset(response.codigo); notice('Código recibido del celular.'); } } catch (error) { clearInterval(phonePoll); result.textContent = error.message; } }, 2000);
   } catch (error) { $('#phone-link-result').textContent = error.message || 'No se pudo crear el enlace.'; }
 });

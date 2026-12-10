@@ -63,11 +63,27 @@ $requireStaff = static function () use ($requireUser): array {
 try {
     if ($path === '/api/enlace-movil' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $user = $requireUser();
+        $localAddress = $_SERVER['SERVER_ADDR'] ?? '';
+        if (!filter_var($localAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || str_starts_with($localAddress, '127.')) {
+            // Una conexión UDP no envía datos: permite consultar la interfaz de salida del sistema.
+            $socket = @stream_socket_client('udp://8.8.8.8:53', $socketError, $socketMessage, 1);
+            $localAddress = $socket ? (string) stream_socket_get_name($socket, false) : '';
+            if ($socket) fclose($socket);
+            $localAddress = explode(':', $localAddress)[0];
+        }
+        if (!filter_var($localAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || str_starts_with($localAddress, '127.')) {
+            JsonResponse::send(['error' => 'No se detectó una dirección de red local. Conecta la computadora a la misma red que el celular e inténtalo nuevamente.'], 503);
+        }
         $token = bin2hex(random_bytes(32));
+        $port = (int) ($_SERVER['SERVER_PORT'] ?? 80);
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+        $url = $scheme . '://' . $localAddress . (in_array($port, [80, 443], true) ? '' : ':' . $port) . $basePath . '/?enlace=' . $token;
+        $qr = (new \Endroid\QrCode\Writer\PngWriter())->write(new \Endroid\QrCode\QrCode(data: $url, size: 360, margin: 12))->getDataUri();
         $links = $app['database']->database()->selectCollection('enlaces_moviles');
         $links->createIndex(['expiresAt' => 1], ['expireAfterSeconds' => 0]);
         $links->insertOne(['tokenHash' => hash('sha256', $token), 'userId' => $user['id'], 'expiresAt' => new \MongoDB\BSON\UTCDateTime((time() + 300) * 1000), 'codigo' => null]);
-        JsonResponse::send(['token' => $token, 'vigenciaSegundos' => 300], 201);
+        JsonResponse::send(['token' => $token, 'qr' => $qr, 'vigenciaSegundos' => 300], 201);
     }
     if ($path === '/api/enlace-movil/recibir' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $data = Request::json();
