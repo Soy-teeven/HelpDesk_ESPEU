@@ -3,4 +3,5 @@
 /storage/*.pdf
 /storage/*.log
 /storage/qrcodes/
+/storage/exportaciones/
 !.gitkeep

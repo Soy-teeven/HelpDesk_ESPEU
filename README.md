@@ -44,15 +44,17 @@ El plazo se calcula desde la creación del ticket. Al resolverlo o cerrarlo dire
 ## Uso del QR con celular
 
 1. Inicia Apache desde XAMPP y asegúrate de que MongoDB esté en ejecución.
-2. En la computadora, abre `http://localhost/ESPE/HelpDesk_ESPEU/public/`.
-3. En el celular conectado a la misma Wi-Fi, abre la misma dirección sustituyendo `localhost` por la IP local de la computadora, por ejemplo `http://192.168.1.50/ESPE/HelpDesk_ESPEU/public/`.
-4. Inicia sesión, abre **Nuevo ticket**, pulsa **Escanear QR** y autoriza la cámara.
+2. En la computadora, abre `http://localhost/ESPE/HelpDesk_ESPEU/public/`, inicia sesión y entra en **Nuevo ticket**.
+3. Pulsa **Escanear con celular** y escanea con el teléfono el QR de conexión mostrado; el enlace es temporal y de un solo uso.
+4. En el celular abre el enlace mediante HTTPS confiable, autoriza la cámara y escanea el QR del equipo. El código se envía al formulario de la computadora.
 
 El QR contiene solamente el código único del activo; el sistema lo consulta y preselecciona antes de crear la incidencia.
 
+La cámara en vivo requiere un contexto seguro. El QR de conexión adopta el protocolo con el que se abrió la aplicación en la computadora; para generar una dirección HTTPS directamente se debe acceder al sistema por HTTPS y configurar un certificado confiable en los dispositivos. El certificado predeterminado de XAMPP puede no ser confiable para otros teléfonos. HTTP sin cifrar solo es apropiado para pruebas en una red de confianza.
+
 ## Datos semilla para demostración
 
-Ejecuta el siguiente comando para cargar datos de demostración. Es idempotente: borra y vuelve a crear solamente los documentos marcados como semilla.
+Ejecuta el siguiente comando para cargar datos de demostración. Al repetirlo borra y vuelve a crear los documentos marcados como semilla y sus QR: **se perderán los cambios o comentarios hechos en esos registros demo**. No lo ejecutes de nuevo si necesitas conservarlos; respáldalos antes.
 
 ```powershell
 C:\xampp\php\php.exe scripts/seed_demo.php
@@ -61,3 +63,23 @@ C:\xampp\php\php.exe scripts/seed_demo.php
 Se crean 3 usuarios, 10 activos con QR y 15 tickets con comentarios y distintos estados/SLA. Cuenta de demostración administrativa: `admin.demo@espeu.local` / `Admin123!`.
 
 > Estas credenciales son solo para desarrollo y sustentación local. No las uses en un despliegue real.
+
+### Exportar colecciones de demostración
+
+Para preparar los archivos JSON de MongoDB requeridos por la entrega, elige una carpeta que **todavía no exista** y ejecuta:
+
+```powershell
+C:\xampp\php\php.exe scripts/export_demo.php storage/exportaciones/entrega-demo
+```
+
+Se exportan únicamente documentos marcados como semilla a tres archivos en formato MongoDB Extended JSON, conservando identificadores y fechas. Los documentos semilla pueden haberse modificado durante las pruebas: **revisa su contenido antes de compartirlos**. Los archivos se ignoran en Git para evitar publicar datos por accidente. La exportación no modifica la base de datos.
+
+Para importar los archivos en otra instalación con MongoDB Database Tools, crea primero una base de datos vacía y usa, por ejemplo:
+
+```powershell
+mongoimport --db helpdesk_espeu --collection usuarios --file storage/exportaciones/entrega-demo/usuarios.json --jsonArray
+mongoimport --db helpdesk_espeu --collection activos --file storage/exportaciones/entrega-demo/activos.json --jsonArray
+mongoimport --db helpdesk_espeu --collection tickets --file storage/exportaciones/entrega-demo/tickets.json --jsonArray
+```
+
+La importación añade documentos y puede fallar si sus identificadores ya existen. Instala MongoDB Database Tools por separado y no la ejecutes sobre datos que quieras conservar sin preparar un respaldo.
