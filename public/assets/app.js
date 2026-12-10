@@ -100,7 +100,52 @@ $('#create-phone-link').addEventListener('click', async () => {
     phonePoll = setInterval(async () => { try { const response = await api('api/enlace-movil/resultado', { method: 'POST', body: JSON.stringify({ token }) }); if (response.codigo) { clearInterval(phonePoll); bootstrap.Modal.getInstance($('#phone-modal')).hide(); selectAsset(response.codigo); notice('Código recibido del celular.'); } } catch (error) { clearInterval(phonePoll); result.textContent = error.message; } }, 2000);
   } catch (error) { $('#phone-link-result').textContent = error.message || 'No se pudo crear el enlace.'; }
 });
-$('#mobile-qr-photo').addEventListener('change', async (event) => { const input = event.currentTarget; const file = input.files[0]; if (!file) return; const status = $('#mobile-link-status'); try { if (!/^[a-f0-9]{64}$/.test(mobileToken || '')) throw new Error('Enlace inválido. Genera uno nuevo en la computadora.'); if (typeof Html5Qrcode === 'undefined') throw new Error('No se pudo cargar el lector QR. Comprueba la conexión a internet.'); const reader = new Html5Qrcode('mobile-reader'); const code = await reader.scanFile(file, false); await reader.clear(); await api('api/enlace-movil/recibir', { method: 'POST', body: JSON.stringify({ token: mobileToken, codigo: code.trim().toUpperCase() }) }); status.textContent = 'Código enviado a la computadora. Ya puedes regresar a ella.'; input.disabled = true; } catch (error) { status.textContent = error?.message || 'No se pudo leer el QR. Enfoca bien el código e intenta otra vez.'; } finally { input.value = ''; } });
+const mobileScanner = { reader: null, active: false, starting: false, sending: false, completed: false };
+async function sendMobileCode(code) {
+  const normalized = code.trim().toUpperCase();
+  if (!/^[A-Z0-9-]{5,60}$/.test(normalized)) throw new Error('Este no parece ser el QR de un equipo. Escanea el QR de la sección Activos.');
+  await api('api/enlace-movil/recibir', { method: 'POST', body: JSON.stringify({ token: mobileToken, codigo: normalized }) });
+  mobileScanner.completed = true;
+  $('#mobile-link-status').textContent = 'Código enviado a la computadora. Ya puedes regresar a ella.';
+  $('#mobile-qr-photo').disabled = true; $('#mobile-live-start').disabled = true;
+}
+async function stopMobileCamera() {
+  if (mobileScanner.active) { mobileScanner.active = false; await mobileScanner.reader.stop(); }
+  $('#mobile-live-reader').classList.add('d-none'); $('#mobile-live-stop').classList.add('d-none');
+}
+$('#mobile-live-start').addEventListener('click', async () => {
+  const status = $('#mobile-link-status');
+  if (mobileScanner.active || mobileScanner.starting || mobileScanner.completed) return;
+  if (!window.isSecureContext) { status.textContent = 'La cámara en vivo necesita HTTPS seguro. Por ahora utiliza la fotografía del QR del equipo.'; return; }
+  if (typeof Html5Qrcode === 'undefined') { status.textContent = 'No se pudo cargar el lector QR. Comprueba la conexión a internet.'; return; }
+  mobileScanner.starting = true; $('#mobile-live-start').disabled = true; status.textContent = 'Solicitando acceso a la cámara…';
+  try {
+    $('#mobile-live-reader').classList.remove('d-none');
+    mobileScanner.reader = new Html5Qrcode('mobile-live-reader');
+    await mobileScanner.reader.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (code) => {
+      if (!mobileScanner.active || mobileScanner.sending || mobileScanner.completed) return;
+      mobileScanner.sending = true;
+      try { await sendMobileCode(code); await stopMobileCamera(); } catch (error) { status.textContent = error.message || 'No se pudo enviar el código. Inténtalo nuevamente.'; } finally { mobileScanner.sending = false; }
+    }, () => {});
+    mobileScanner.active = true; $('#mobile-live-stop').classList.remove('d-none'); status.textContent = 'Apunta al QR del equipo.';
+  } catch (error) { $('#mobile-live-reader').classList.add('d-none'); status.textContent = 'No se pudo abrir la cámara. Revisa los permisos del navegador o utiliza una fotografía.'; }
+  finally { mobileScanner.starting = false; $('#mobile-live-start').disabled = mobileScanner.completed; }
+});
+$('#mobile-live-stop').addEventListener('click', async () => { try { await stopMobileCamera(); $('#mobile-link-status').textContent = 'Cámara cerrada.'; } catch { $('#mobile-link-status').textContent = 'No se pudo cerrar la cámara. Cierra esta pestaña.'; } });
+$('#mobile-qr-photo').addEventListener('change', async (event) => {
+  const input = event.currentTarget; const file = input.files[0]; if (!file || mobileScanner.completed) return;
+  const status = $('#mobile-link-status'); let reader;
+  try {
+    if (!/^[a-f0-9]{64}$/.test(mobileToken || '')) throw new Error('Enlace inválido. Genera uno nuevo en la computadora.');
+    if (typeof Html5Qrcode === 'undefined') throw new Error('No se pudo cargar el lector QR. Comprueba la conexión a internet.');
+    if (mobileScanner.active || mobileScanner.starting) throw new Error('Cierra la cámara en vivo antes de elegir una fotografía.');
+    status.textContent = 'Leyendo la imagen…'; reader = new Html5Qrcode('mobile-reader');
+    let code;
+    try { code = await reader.scanFile(file, false); } catch { throw new Error('No se pudo leer el QR. Fotografía de cerca el código del equipo, con buena luz y sin reflejos.'); }
+    await sendMobileCode(code);
+  } catch (error) { status.textContent = error?.message || 'No se pudo procesar la fotografía. Inténtalo nuevamente.'; }
+  finally { if (reader) { try { reader.clear(); } catch {} } input.value = ''; }
+});
 $('#qr-photo').addEventListener('change', async (event) => {
   const input = event.currentTarget;
   const file = input.files[0];
