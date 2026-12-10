@@ -5,3 +5,5 @@ body { min-height: 100vh; }
 .ticket-card { border-left: 5px solid var(--bs-primary); }
 .sla-rojo { border-left-color: var(--bs-danger); }
 .sla-amarillo { border-left-color: var(--bs-warning); }
+.ticket-card { cursor: pointer; }
+.comment-box { background: var(--bs-tertiary-bg); border-radius: .5rem; }

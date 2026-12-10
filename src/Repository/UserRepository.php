@@ -46,4 +46,13 @@ final class UserRepository
 
         return (string) $result->getInsertedId();
     }
+
+    /** @return list<object> */
+    public function staff(): array
+    {
+        return $this->collection->find([
+            'activo' => true,
+            'rol' => ['$in' => ['administrador', 'tecnico']],
+        ], ['sort' => ['nombre' => 1]])->toArray();
+    }
 }

@@ -90,6 +90,11 @@ try {
         JsonResponse::send(['message' => 'Sesión cerrada.']);
     }
 
+    if ($path === '/api/usuarios/tecnicos' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        $requireStaff();
+        JsonResponse::send(['users' => $auth->staff()]);
+    }
+
     if ($path === '/api/activos' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         $requireUser();
         $code = $_GET['codigo'] ?? null;

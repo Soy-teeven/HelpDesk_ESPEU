@@ -64,4 +64,15 @@ final class AuthController
             'rol' => $user->rol,
         ];
     }
+
+    /** @return list<array{id: string, nombre: string, email: string, rol: string}> */
+    public function staff(): array
+    {
+        return array_map(static fn (object $user): array => [
+            'id' => (string) $user->_id,
+            'nombre' => $user->nombre,
+            'email' => $user->email,
+            'rol' => $user->rol,
+        ], $this->users->staff());
+    }
 }
