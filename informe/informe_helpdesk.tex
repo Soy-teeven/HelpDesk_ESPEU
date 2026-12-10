@@ -1,0 +1,216 @@
+% Compilar en Overleaf con pdfLaTeX, dos veces para actualizar el índice.
+% Antes de entregar: completa docente/fecha y reemplaza o verifica los textos entre corchetes.
+\documentclass[12pt,letterpaper]{article}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[margin=1in,headheight=15pt]{geometry}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{float}
+\usepackage{url}
+\urlstyle{same}
+\emergencystretch=3em
+\setlength{\parindent}{0.5in}
+\setlength{\parskip}{0pt}
+\doublespacing
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\titleformat{\section}{\normalfont\bfseries\centering}{}{0pt}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0pt}{0pt}
+\titlespacing*{\subsection}{0pt}{0pt}{0pt}
+\captionsetup[figure]{labelfont=bf,labelsep=newline,justification=raggedright,singlelinecheck=false,name=Figura}
+\captionsetup[table]{labelfont=bf,labelsep=newline,justification=raggedright,singlelinecheck=false,name=Tabla}
+\renewcommand{\tablename}{Tabla}
+\renewcommand{\listtablename}{Índice de tablas}
+\renewcommand{\listfigurename}{Índice de figuras}
+\renewcommand{\contentsname}{Índice}
+\newcommand{\titulo}{Mesa de ayuda y gestión de tickets de soporte tecnológico con control de SLA e identificación mediante códigos QR}
+\newcommand{\docente}{Darwin Rene Arias Martinez}
+\newcommand{\fechaentrega}{16 de diciembre de 2026}
+% Las imágenes son opcionales durante la redacción. Sobrescribe cada archivo en capturas/.
+\newcommand{\evidencia}[3]{%
+  \begin{figure}[H]
+  \caption{\textit{#2}}
+  \centering
+  \IfFileExists{capturas/#1.png}{\includegraphics[width=.88\textwidth,height=.35\textheight,keepaspectratio]{capturas/#1.png}}{\fbox{\parbox[c][2.4cm][c]{.8\textwidth}{\centering Pendiente: añadir \texttt{capturas/\detokenize{#1}.png}}}}
+  \par\raggedright\small\textit{Nota.} #3
+  \end{figure}}
+\begin{document}
+
+\begin{titlepage}
+\thispagestyle{fancy}
+\centering
+\vspace*{0.9in}
+\textbf{\titulo}\par
+\vspace{1\baselineskip}
+Edgar Steeven Quishpi Llumiquinga\par
+Departamento de Ciencias de la Computación, Universidad de las Fuerzas Armadas ESPE\par
+Aplicación de Tecnologías Web, quinto semestre\par
+\docente\par
+\fechaentrega\par
+\end{titlepage}
+\setcounter{page}{2}
+
+% El índice y las listas se incluyen porque los solicita la actividad.
+\tableofcontents
+\newpage
+\listoftables
+\newpage
+\listoffigures
+\newpage
+
+\begin{center}\textbf{\titulo}\end{center}
+
+El presente informe describe el diseño y la implementación de un sistema web de mesa de ayuda para registrar incidencias de equipos tecnológicos, dar seguimiento a los tickets y apoyar la evaluación de los tiempos de atención. La propuesta utiliza una API en PHP, MongoDB como base de datos documental y una interfaz web con lectura de códigos QR mediante un dispositivo móvil. El desarrollo se orientó a la trazabilidad de los equipos y a la consulta de indicadores, de acuerdo con los requerimientos de la actividad.
+
+\section{Objetivos}
+\subsection{Objetivo general}
+Diseñar e implementar una aplicación web de mesa de ayuda que centralice los tickets de soporte, identifique activos mediante códigos QR y permita controlar los tiempos de atención establecidos para cada prioridad.
+
+\subsection{Objetivos específicos}
+\begin{enumerate}
+\item Modelar en MongoDB los usuarios, activos y tickets, incorporando comentarios y datos de seguimiento en los documentos correspondientes.
+\item Construir una API REST en PHP que intercambie información en formato JSON y gestione el acceso según el rol del usuario.
+\item Generar códigos QR para identificar equipos y facilitar la selección del activo mediante un teléfono conectado a la red local.
+\item Representar el estado de los tickets, la carga asignada y el cumplimiento del SLA en un panel gráfico, además de generar un acta PDF de cierre.
+\end{enumerate}
+
+\section{Marco teórico}
+\subsection{Mesa de ayuda y acuerdos de nivel de servicio}
+Una mesa de ayuda organiza la recepción y el seguimiento de las solicitudes de soporte. En este proyecto, cada incidencia se representa como un ticket que reúne un equipo, una descripción, una prioridad, un estado y comentarios. Un acuerdo de nivel de servicio (SLA, por sus siglas en inglés) establece un plazo para atender o resolver una solicitud. En la aplicación se utiliza como referencia el plazo de resolución definido en la consigna de la actividad.
+
+\subsection{Arquitectura cliente-servidor y API}
+La arquitectura cliente-servidor separa la interfaz utilizada por las personas de los servicios que procesan las solicitudes y acceden a los datos. La interfaz envía peticiones HTTP a la API mediante JavaScript; el servidor valida las operaciones y devuelve respuestas JSON. HTTP define métodos, estados y semántica de comunicación que permiten expresar operaciones de consulta y modificación (Fielding et al., 2022).
+
+\subsection{Base de datos documental}
+MongoDB almacena información en documentos BSON. La incorporación de estructuras anidadas permite agrupar información relacionada dentro de un documento, lo que resulta útil para los comentarios y los datos resumidos de un ticket (MongoDB, s. f.-b). Sus operaciones de agregación permiten procesar y agrupar documentos para obtener indicadores (MongoDB, s. f.-a).
+
+\subsection{Códigos QR y seguridad de acceso}
+Un código QR representa información legible por un dispositivo de captura. En este sistema, el QR del equipo contiene su identificador; la aplicación lo utiliza para seleccionar el activo correspondiente. Las contraseñas no se guardan en texto plano: PHP proporciona funciones para generar y verificar hashes de contraseñas (PHP Group, s. f.). La cámara del navegador móvil requiere un contexto seguro y autorización del usuario (Mozilla, s. f.).
+
+\section{Desarrollo de la solución}
+\subsection{Herramientas utilizadas}
+La solución se desarrolló con PHP y Composer en el servidor; MongoDB Community Server para la persistencia; HTML, CSS, Bootstrap y JavaScript para la interfaz; Chart.js para los gráficos; y bibliotecas Composer para generar QR y documentos PDF. Se utilizó Git para mantener el historial de cambios y un repositorio remoto para conservar el código.
+
+\begin{table}[H]
+\caption{\textit{Componentes principales de la solución}}
+\centering
+\begin{tabular}{p{.30\textwidth}p{.56\textwidth}}
+\toprule
+Componente & Función en el proyecto \\
+\midrule
+PHP y API & Procesamiento de solicitudes y respuestas JSON. \\
+MongoDB & Almacenamiento de usuarios, activos y tickets. \\
+Bootstrap y JavaScript & Interfaz web y comunicación con la API. \\
+Chart.js & Visualización de indicadores de soporte. \\
+Endroid QR Code y dompdf & Generación de códigos QR y actas PDF. \\
+\bottomrule
+\end{tabular}
+\par\raggedright\small\textit{Nota.} Elaboración propia a partir de la configuración del proyecto.
+\end{table}
+
+\subsection{Modelo de información}
+La colección \texttt{usuarios} conserva los datos necesarios para la autenticación y el rol de cada cuenta. La colección \texttt{activos} identifica los equipos mediante un código único y registra sus características y ubicación. La colección \texttt{tickets} contiene la incidencia, el activo asociado, el reportero, el técnico asignado, la prioridad, el estado, los comentarios y las fechas relevantes para el SLA.
+
+Los comentarios se incorporan al documento del ticket como un arreglo de elementos que incluye autor, mensaje y fecha. La información resumida del activo se guarda junto al ticket para mantener el contexto de la incidencia. Con el fin de preservar la trazabilidad, la aplicación impide eliminar o cambiar el código de un activo que ya tenga tickets asociados.
+
+\subsection{Autenticación y roles}
+El sistema permite registrar usuarios finales e iniciar sesión. El personal técnico y administrativo tiene acceso a la gestión de activos, la asignación y actualización de tickets y el dashboard. El usuario final consulta sus propios tickets y puede reportar incidencias y añadir comentarios a los casos que le corresponden. El cierre de sesión destruye la sesión del servidor y elimina la cookie asociada.
+
+\evidencia{01_acceso}{Pantalla de acceso al sistema}{Captura propia de la interfaz de inicio de sesión.}
+
+\subsection{Activos y lectura mediante QR}
+Cada activo cuenta con un código identificador y una imagen QR generada por la aplicación. Al seleccionar o escanear el equipo en el formulario de nuevo ticket se consulta el historial disponible: el personal accede a los tickets del equipo y el usuario final únicamente a sus propios registros.
+
+Para la vinculación con el teléfono, la computadora genera un QR de conexión temporal. El celular abre el enlace y utiliza la cámara para leer el QR del activo; el código reconocido se envía a la computadora, donde se selecciona el equipo. La cámara en vivo requiere una conexión HTTPS confiable en el navegador móvil. La disponibilidad de un certificado confiable para otros dispositivos permanece como aspecto de despliegue por verificar.
+
+\evidencia{02_activos_qr}{Gestión de activos y código QR de un equipo}{Captura propia del panel de activos con un equipo de demostración.}
+\evidencia{03_lectura_movil}{Lectura de un código QR mediante el teléfono}{Captura propia de la prueba de lectura con el dispositivo externo.}
+
+\subsection{Tickets y control de SLA}
+Los tickets pueden registrarse como abiertos, en proceso, resueltos o cerrados. El personal autorizado puede asignar un técnico y modificar el estado o la prioridad. El plazo de resolución se calcula desde la fecha de creación según la prioridad indicada en la tabla 2.
+
+\begin{table}[H]
+\caption{\textit{Plazos de resolución según la prioridad}}
+\centering
+\begin{tabular}{ll}
+\toprule
+Prioridad & Plazo máximo \\
+\midrule
+Crítica & 2 horas \\
+Alta & 4 horas \\
+Media & 12 horas \\
+Baja & 24 horas \\
+\bottomrule
+\end{tabular}
+\par\raggedright\small\textit{Nota.} Plazos establecidos en la consigna del proyecto.
+\end{table}
+
+Para tickets activos, el indicador se muestra en verde cuando queda más del 25\% del plazo, en amarillo durante el último 25\% y en rojo cuando vence. La prioridad y el SLA se presentan por separado: un ticket crítico puede aparecer en verde si todavía dispone de tiempo. Al resolver o cerrar directamente un ticket se registra su resultado. Si se reabre, se conserva el historial y se vuelve a considerar el plazo original.
+
+\evidencia{04_tickets_sla}{Lista de tickets con filtros, prioridad y SLA}{Captura propia de tickets de demostración; la prioridad y el SLA representan conceptos diferentes.}
+\evidencia{05_detalle_ticket}{Detalle y seguimiento de un ticket}{Captura propia del detalle, asignación y comentarios.}
+
+\subsection{Dashboard y acta de cierre}
+El dashboard presenta la distribución de tickets por estado, el número de tickets asignados a cada técnico y el porcentaje mensual de cumplimiento e incumplimiento del SLA. El indicador por técnico refleja asignaciones registradas, por lo que no debe interpretarse automáticamente como número de tickets resueltos. Para el SLA histórico se consideran los tickets finalizados que tienen fecha de resolución registrada.
+
+El sistema ofrece la descarga de un acta PDF para tickets cerrados. El documento incorpora los datos de la incidencia y del equipo, el QR cuando está disponible, el historial de comentarios y un espacio para la conformidad. Este espacio no constituye una firma electrónica certificada.
+
+\evidencia{06_dashboard}{Panel de indicadores de soporte}{Captura propia de los tres gráficos alimentados por consultas de la base de datos.}
+\evidencia{07_acta_pdf}{Acta de cierre generada en PDF}{Captura propia del acta de un ticket cerrado de demostración.}
+
+\section{Pruebas y resultados}
+Se ejecutaron pruebas automatizadas del ciclo de SLA y de la gestión e historial de activos. En ellas se verificaron resolución, cierre, reapertura y cambio de prioridad; también se comprobó que un usuario final no acceda al historial de tickets de otra persona y que un activo con tickets asociados no pueda eliminarse. Las pruebas utilizaron registros temporales eliminados al finalizar.
+
+Para la demostración se dispone de datos semilla con 10 activos y 15 tickets. Se comprobó la generación de una exportación de tres colecciones en formato Extended JSON y la protección frente a la sobrescritura de una carpeta existente. También se preparó una colección de Postman; su ejecución completa y la importación de los archivos exportados deben verificarse antes de la entrega.
+
+La lectura móvil y el envío del código a la computadora fueron probados por el usuario con un teléfono Android. Para la sustentación se debe repetir el flujo en la red disponible y comprobar que el navegador del teléfono confíe en el certificado HTTPS. Las capturas y los resultados específicos de Postman se completarán después de ejecutar la prueba correspondiente.
+
+\evidencia{08_postman}{Consulta de la API desde Postman}{Captura propia de una solicitud y su respuesta; omitir contraseñas, cookies y tokens.}
+
+\section{Conclusiones}
+La solución implementada centraliza la información básica de activos y tickets en una aplicación web y permite relacionar las incidencias con los equipos mediante identificadores QR. El uso de documentos anidados facilita conservar los comentarios y el contexto de cada caso en un mismo registro.
+
+La separación visual entre prioridad y SLA permite distinguir la urgencia asignada de la situación del plazo. El resultado de resolución se registra para evitar que el paso posterior del tiempo cambie la valoración de un ticket finalizado. El dashboard sintetiza estados, asignaciones y cumplimiento mensual a partir de consultas de agregación.
+
+Las pruebas realizadas proporcionan evidencia inicial sobre las reglas de SLA, permisos y trazabilidad de activos. Antes de considerar finalizada la entrega, es necesario completar las comprobaciones visuales, la ejecución de la colección Postman, la importación de los datos exportados y la configuración segura para la demostración móvil.
+
+\section{Recomendaciones}
+Se recomienda utilizar HTTPS con un certificado confiable para los dispositivos que intervengan en la demostración y evitar el uso de credenciales demo en un entorno real. Asimismo, conviene respaldar los datos antes de repetir la carga de semillas, ya que esta reemplaza los registros marcados como demostración.
+
+Antes de la presentación se deben verificar las funciones con cada rol, comprobar el QR físico en la red que se utilizará en clase y revisar que el PDF y los gráficos representen los datos esperados. También se recomienda mantener actualizado el repositorio y la documentación de despliegue.
+
+\newpage
+\begin{center}\textbf{Referencias}\end{center}
+\begingroup
+\setlength{\parindent}{-0.5in}\setlength{\leftskip}{0.5in}
+Fielding, R., Nottingham, M., y Reschke, J. (2022). \textit{HTTP semantics} (RFC 9110). RFC Editor. \url{https://www.rfc-editor.org/rfc/rfc9110}
+
+MongoDB. (s. f.-a). \textit{Aggregation operations}. \url{https://www.mongodb.com/docs/php-library/current/aggregation/}
+
+MongoDB. (s. f.-b). \textit{Embedded data in your MongoDB schema}. \url{https://www.mongodb.com/docs/manual/data-modeling/embedding/}
+
+Mozilla. (s. f.). \textit{MediaDevices: getUserMedia() method}. MDN Web Docs. \url{https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia}
+
+PHP Group. (s. f.). \textit{Password hashing}. PHP Manual. \url{https://www.php.net/manual/en/book.password.php}
+\par\endgroup
+
+\newpage
+\begin{center}\textbf{Apéndice A}\par\textbf{Evidencias y reproducción}\end{center}
+Las figuras incluidas en el informe deben capturarse con datos de demostración, sin mostrar contraseñas, cookies ni tokens. El archivo \texttt{GUIA\_CAPTURAS.md}, incluido junto al código fuente del informe, contiene los nombres de imagen y los pasos para obtenerlas. Antes de entregar, sustituir los marcadores pendientes y actualizar el índice mediante una segunda compilación.
+
+Repositorio del proyecto: \url{https://github.com/Soy-teeven/HelpDesk_ESPEU}.
+
+\end{document}

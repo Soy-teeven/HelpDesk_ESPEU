@@ -4,4 +4,5 @@
 /storage/*.log
 /storage/qrcodes/
 /storage/exportaciones/
+/informe/*.pdf
 !.gitkeep
