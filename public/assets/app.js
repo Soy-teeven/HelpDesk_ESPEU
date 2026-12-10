@@ -8,7 +8,8 @@ async function api(path, options = {}) {
   return body;
 }
 
-function notice(message, type = 'success') { $('#alert-box').innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`; }
+let noticeTimer;
+function notice(message, type = 'success') { clearTimeout(noticeTimer); $('#alert-box').innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`; noticeTimer = setTimeout(() => { $('#alert-box').innerHTML = ''; }, 10000); }
 function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
 function escapeHtml(value = '') { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; }
 function staff() { return ['administrador', 'tecnico'].includes(state.user?.rol); }
@@ -17,9 +18,9 @@ function showApp() {
   $('#auth-view').classList.add('d-none'); $('#app-view').classList.remove('d-none');
   $('#nav-user').textContent = `${state.user.nombre} · ${state.user.rol}`;
   document.querySelectorAll('.staff-only').forEach((element) => element.classList.toggle('d-none', !staff()));
-  loadAssets(); loadTickets();
+  selectView('tickets'); loadAssets();
 }
-function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; }
+function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; state.assets = []; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
 function selectView(view) { document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view)); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); if (view === 'dashboard') loadDashboard(); }
 
 const dashboardCharts = [];
@@ -53,6 +54,7 @@ async function openTicket(id) {
   const detail = $('#ticket-detail');
   detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border rounded p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
   $('#ticket-modal')._modal ??= new bootstrap.Modal('#ticket-modal'); $('#ticket-modal')._modal.show();
+  if (ticket.estado === 'cerrado') { const link = document.createElement('a'); link.className = 'btn btn-outline-secondary btn-sm mb-3'; link.href = `api/tickets/${ticket.id}/acta`; link.textContent = 'Descargar acta de cierre PDF'; detail.prepend(link); }
 }
 function selectAsset(code) { const asset = state.assets.find((item) => item.codigo === code); if (!asset) { notice(`No se encontró el activo ${escapeHtml(code)}.`, 'warning'); return; } $('#ticket-asset').value = code; $('#scanner-status').textContent = `Activo seleccionado: ${asset.codigo} — ${asset.nombre}`; selectView('new-ticket'); }
 async function startScanner() {

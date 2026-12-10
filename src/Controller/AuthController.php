@@ -21,8 +21,8 @@ final class AuthController
         $email = (string) ($data['email'] ?? '');
         $password = (string) ($data['password'] ?? '');
 
-        if (mb_strlen(trim($name)) < 3 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
-            throw new InvalidArgumentException('Nombre, correo válido y contraseña de al menos 8 caracteres son obligatorios.');
+        if (mb_strlen(trim($name)) < 3 || mb_strlen(trim($name)) > 100 || !preg_match("/^[\\p{L}\\p{M} .'-]+$/u", trim($name)) || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8 || strlen($password) > 255) {
+            throw new InvalidArgumentException('Introduce un nombre válido con letras, correo válido y contraseña de 8 a 255 caracteres.');
         }
         if ($this->users->findByEmail($email) !== null) {
             throw new InvalidArgumentException('El correo ya está registrado.');

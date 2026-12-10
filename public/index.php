@@ -41,6 +41,7 @@ if (in_array($path, ['/', rtrim(dirname($_SERVER['SCRIPT_NAME']), '/'), rtrim(di
 }
 
 SessionAuth::start($app['sessionName']);
+header('Cache-Control: no-store, private');
 $auth = new AuthController($app['users']);
 $assets = new AssetController($app['assets'], $app['qrCodes']);
 $tickets = new TicketController($app['tickets'], $app['assets'], $app['users'], $app['sla']);
@@ -125,6 +126,36 @@ try {
 
     if ($path === '/api/tickets' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         JsonResponse::send(['ticket' => $tickets->create(Request::json(), $requireUser())], 201);
+    }
+
+    if (preg_match('#^/api/tickets/([a-f\d]{24})/acta$#i', $path, $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        $ticket = $tickets->get($matches[1], $requireUser());
+        if ($ticket === null) {
+            JsonResponse::send(['error' => 'Ticket no encontrado.'], 404);
+        }
+        if ($ticket['estado'] !== 'cerrado') {
+            JsonResponse::send(['error' => 'El acta está disponible para tickets cerrados.'], 422);
+        }
+        $escape = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $qr = $assets->qr($ticket['activo']['codigo']);
+        $comments = '';
+        foreach ($ticket['comentarios'] as $comment) {
+            $comments .= '<li><strong>' . $escape($comment['autor']['nombre']) . '</strong> (' . $escape($comment['creadoEn']) . '): ' . $escape($comment['mensaje']) . '</li>';
+        }
+        $html = '<meta charset="utf-8"><style>body{font-family:DejaVu Sans,sans-serif;font-size:11px;color:#222}h1{font-size:19px}h2{font-size:14px;margin-top:22px}.qr{width:110px}.firma{margin-top:55px;border-top:1px solid #333;width:240px;padding-top:7px}</style>'
+            . '<h1>Acta de cierre de ticket</h1><p><strong>Código:</strong> ' . $escape($ticket['codigo']) . '<br><strong>Estado:</strong> Cerrado<br><strong>Prioridad:</strong> ' . $escape($ticket['prioridad']) . '</p>'
+            . '<h2>Equipo e incidencia</h2><p><strong>Activo:</strong> ' . $escape($ticket['activo']['codigo']) . ' — ' . $escape($ticket['activo']['nombre']) . '<br><strong>Ubicación:</strong> ' . $escape($ticket['activo']['ubicacion']) . '<br><strong>Reportado por:</strong> ' . $escape($ticket['reportero']['nombre']) . '<br><strong>Técnico:</strong> ' . $escape($ticket['tecnico']['nombre'] ?? 'Sin asignar') . '</p>'
+            . ($qr ? '<img class="qr" src="' . $escape($qr) . '" alt="Código QR del equipo">' : '<p>QR no disponible.</p>')
+            . '<p><strong>Incidencia:</strong> ' . $escape($ticket['titulo']) . '<br>' . nl2br($escape($ticket['descripcion'])) . '</p><h2>Historial de seguimiento</h2>' . ($comments ? '<ul>' . $comments . '</ul>' : '<p>Sin comentarios.</p>')
+            . '<p class="firma">Firma o espacio de conformidad</p>';
+        $pdf = new \Dompdf\Dompdf();
+        $pdf->loadHtml($html, 'UTF-8');
+        $pdf->setPaper('A4');
+        $pdf->render();
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="acta-' . $ticket['codigo'] . '.pdf"');
+        echo $pdf->output();
+        exit;
     }
 
     if (preg_match('#^/api/tickets/([a-f\d]{24})/comentarios$#i', $path, $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {

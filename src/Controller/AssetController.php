@@ -95,8 +95,18 @@ final class AssetController
         if (!preg_match('/^[A-Z0-9-]{5,60}$/', $codigo)) {
             throw new InvalidArgumentException('El código debe tener 5 a 60 caracteres: mayúsculas, números o guiones.');
         }
-        if ($tipo === '' || $nombre === '') {
-            throw new InvalidArgumentException('Tipo y nombre del activo son obligatorios.');
+        if (!in_array($tipo, ['Laptop', 'Proyector', 'Impresora', 'Switch', 'Otro'], true) || mb_strlen($nombre) < 2 || mb_strlen($nombre) > 150 || !preg_match('/\p{L}/u', $nombre)) {
+            throw new InvalidArgumentException('Selecciona un tipo válido y escribe un nombre de equipo que contenga letras.');
+        }
+
+        $estado = (string) ($data['estado'] ?? 'operativo');
+        if (!in_array($estado, ['operativo', 'mantenimiento', 'fuera_de_servicio'], true)) {
+            throw new InvalidArgumentException('El estado del activo no es válido.');
+        }
+        foreach (['marca' => 100, 'modelo' => 100, 'serie' => 100, 'ubicacion' => 150, 'descripcion' => 2000] as $campo => $maximo) {
+            if (mb_strlen(trim((string) ($data[$campo] ?? ''))) > $maximo) {
+                throw new InvalidArgumentException("El campo {$campo} supera el tamaño permitido.");
+            }
         }
 
         return [
@@ -107,7 +117,7 @@ final class AssetController
             'modelo' => trim((string) ($data['modelo'] ?? '')),
             'serie' => trim((string) ($data['serie'] ?? '')),
             'ubicacion' => trim((string) ($data['ubicacion'] ?? '')),
-            'estado' => (string) ($data['estado'] ?? 'operativo'),
+            'estado' => $estado,
             'descripcion' => trim((string) ($data['descripcion'] ?? '')),
         ];
     }

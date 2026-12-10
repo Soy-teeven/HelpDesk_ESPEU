@@ -36,8 +36,8 @@ final class TicketController
         $title = trim((string) ($data['titulo'] ?? ''));
         $description = trim((string) ($data['descripcion'] ?? ''));
         $priority = strtolower((string) ($data['prioridad'] ?? 'media'));
-        if (mb_strlen($title) < 5 || mb_strlen($description) < 10) {
-            throw new InvalidArgumentException('El título debe tener 5 caracteres y la descripción 10 como mínimo.');
+        if (mb_strlen($title) < 5 || mb_strlen($title) > 150 || mb_strlen($description) < 10 || mb_strlen($description) > 5000 || !preg_match('/\p{L}/u', $title) || !preg_match('/[\p{L}\p{N}]/u', $description)) {
+            throw new InvalidArgumentException('Introduce un título con letras (5 a 150 caracteres) y una descripción válida (10 a 5000 caracteres).');
         }
         $this->sla->hoursFor($priority);
 
@@ -139,8 +139,8 @@ final class TicketController
         if ($ticket === null || !$this->canAccess($ticket, $user)) {
             throw new InvalidArgumentException('Ticket no encontrado.');
         }
-        if (mb_strlen(trim($body)) < 2) {
-            throw new InvalidArgumentException('El comentario debe tener al menos 2 caracteres.');
+        if (mb_strlen(trim($body)) < 2 || mb_strlen(trim($body)) > 2000 || !preg_match('/[\p{L}\p{N}]/u', $body)) {
+            throw new InvalidArgumentException('El comentario debe contener entre 2 y 2000 caracteres válidos.');
         }
 
         $this->tickets->addComment($id, [
