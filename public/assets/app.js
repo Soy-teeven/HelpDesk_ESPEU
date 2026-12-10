@@ -83,5 +83,21 @@ $('#app-tabs').addEventListener('click', (event) => { if (event.target.dataset.v
 $('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo crear el ticket.'), 'danger'); } finally { button.disabled = false; } });
 $('#asset-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const asset = (await api('api/activos', { method: 'POST', body: JSON.stringify(formData(form)) })).asset; form.reset(); await loadAssets(); notice(`Activo ${escapeHtml(asset.codigo)} registrado y QR generado.`); } catch (error) { notice(escapeHtml(error.message || 'No se pudo registrar el activo.'), 'danger'); } });
 $('#open-scanner').addEventListener('click', () => startScanner().catch((error) => { $('#scanner-status').textContent = 'La cámara no pudo iniciarse.'; notice(escapeHtml(error?.message || 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.'), 'danger'); }));
+$('#qr-photo').addEventListener('change', async (event) => {
+  const input = event.currentTarget;
+  const file = input.files[0];
+  if (!file) return;
+  if (state.scanning || state.startingScanner) { notice('Cierra o completa primero la lectura en vivo.', 'warning'); input.value = ''; return; }
+  if (typeof Html5Qrcode === 'undefined') { notice('No se pudo cargar el lector QR. Comprueba la conexión a internet.', 'danger'); input.value = ''; return; }
+  try {
+    $('#scanner-status').textContent = 'Leyendo la imagen…';
+    const reader = new Html5Qrcode('scanner');
+    const code = await reader.scanFile(file, false);
+    await reader.clear();
+    selectAsset(code.trim().toUpperCase());
+  } catch (error) {
+    $('#scanner-status').textContent = 'No se encontró un QR legible. Intenta nuevamente con buena luz y enfócalo.';
+  } finally { input.value = ''; }
+});
 
 (async () => { try { state.user = (await api('api/auth/me')).user; showApp(); } catch { showAuth(); } })();
