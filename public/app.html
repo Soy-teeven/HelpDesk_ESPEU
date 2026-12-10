@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HelpDesk ESPEU</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/app.css" rel="stylesheet">
+</head>
+<body class="bg-body-tertiary">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+    <div class="container"><a class="navbar-brand fw-bold" href="#">HelpDesk ESPEU</a>
+      <div id="nav-user" class="text-white small"></div>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div id="alert-box" class="mb-3"></div>
+    <section id="auth-view" class="row justify-content-center">
+      <div class="col-md-6 col-lg-5"><div class="card shadow-sm"><div class="card-body p-4">
+        <ul class="nav nav-pills nav-fill mb-4"><li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#login-pane">Ingresar</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#register-pane">Registrarme</button></li></ul>
+        <div class="tab-content">
+          <div id="login-pane" class="tab-pane fade show active"><form id="login-form"><h1 class="h4 mb-3">Acceder al sistema</h1><input class="form-control mb-2" type="email" name="email" placeholder="Correo" required><input class="form-control mb-3" type="password" name="password" placeholder="Contraseña" required><button class="btn btn-primary w-100">Ingresar</button></form></div>
+          <div id="register-pane" class="tab-pane fade"><form id="register-form"><h1 class="h4 mb-3">Crear cuenta</h1><input class="form-control mb-2" name="nombre" placeholder="Nombre completo" required minlength="3"><input class="form-control mb-2" type="email" name="email" placeholder="Correo" required><input class="form-control mb-3" type="password" name="password" placeholder="Contraseña (mínimo 8 caracteres)" required minlength="8"><button class="btn btn-primary w-100">Registrarme</button></form></div>
+        </div>
+      </div></div></div>
+    </section>
+
+    <section id="app-view" class="d-none">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><h1 class="h3 mb-0">Mesa de ayuda</h1><p class="text-secondary mb-0">Tickets y activos tecnológicos.</p></div><button id="logout-button" class="btn btn-outline-danger btn-sm">Cerrar sesión</button></div>
+      <ul class="nav nav-tabs mb-3" id="app-tabs"><li class="nav-item"><button class="nav-link active" data-view="tickets">Tickets</button></li><li class="nav-item"><button class="nav-link" data-view="new-ticket">Nuevo ticket</button></li><li class="nav-item staff-only d-none"><button class="nav-link" data-view="assets">Activos</button></li></ul>
+
+      <section data-panel="tickets"><div class="card shadow-sm"><div class="card-body"><div class="d-flex justify-content-between align-items-center"><h2 class="h5">Tickets</h2><button id="reload-tickets" class="btn btn-sm btn-outline-primary">Actualizar</button></div><div id="ticket-list" class="list-group list-group-flush"></div></div></div></section>
+
+      <section data-panel="new-ticket" class="d-none"><div class="row g-3"><div class="col-lg-7"><div class="card shadow-sm"><div class="card-body"><h2 class="h5">Reportar incidencia</h2><form id="ticket-form"><label class="form-label">Activo</label><div class="input-group mb-2"><select id="ticket-asset" class="form-select" name="activoCodigo" required></select><button class="btn btn-outline-primary" type="button" id="open-scanner">Escanear QR</button></div><div class="form-text mb-3">Escanea el código QR con la cámara del celular para seleccionar el equipo.</div><input class="form-control mb-2" name="titulo" placeholder="Título de la incidencia" required minlength="5"><textarea class="form-control mb-2" name="descripcion" placeholder="Describe el problema" rows="4" required minlength="10"></textarea><select class="form-select mb-3" name="prioridad"><option value="baja">Baja — 24 horas</option><option value="media" selected>Media — 12 horas</option><option value="alta">Alta — 4 horas</option><option value="critica">Crítica — 2 horas</option></select><button class="btn btn-primary">Crear ticket</button></form></div></div></div><div class="col-lg-5"><div class="card shadow-sm"><div class="card-body"><h2 class="h5">Lectura QR móvil</h2><p class="small text-secondary">Abre esta misma página desde el celular conectado a la misma red Wi‑Fi y pulsa “Escanear QR”.</p><div id="scanner" class="d-none"></div><p id="scanner-status" class="small mb-0"></p></div></div></div></div></section>
+
+      <section data-panel="assets" class="d-none staff-only"><div class="row g-3"><div class="col-lg-5"><div class="card shadow-sm"><div class="card-body"><h2 class="h5">Registrar activo</h2><form id="asset-form"><input class="form-control mb-2" name="codigo" placeholder="Código, ej. ACT-LAB01-045" required><select class="form-select mb-2" name="tipo"><option>Laptop</option><option>Proyector</option><option>Impresora</option><option>Switch</option><option>Otro</option></select><input class="form-control mb-2" name="nombre" placeholder="Nombre del equipo" required><input class="form-control mb-2" name="marca" placeholder="Marca"><input class="form-control mb-2" name="modelo" placeholder="Modelo"><input class="form-control mb-2" name="serie" placeholder="Serie"><input class="form-control mb-2" name="ubicacion" placeholder="Ubicación"><select class="form-select mb-2" name="estado"><option value="operativo">Operativo</option><option value="mantenimiento">En mantenimiento</option><option value="fuera_de_servicio">Fuera de servicio</option></select><textarea class="form-control mb-3" name="descripcion" placeholder="Descripción"></textarea><button class="btn btn-primary">Guardar activo</button></form></div></div></div><div class="col-lg-7"><div class="card shadow-sm"><div class="card-body"><h2 class="h5">Activos registrados</h2><div id="asset-list" class="row g-3"></div></div></div></div></div></section>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

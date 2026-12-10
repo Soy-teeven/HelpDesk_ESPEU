@@ -10,6 +10,12 @@ use HelpDesk\Controller\AssetController;
 use HelpDesk\Controller\TicketController;
 use HelpDesk\Security\SessionAuth;
 
+// Permite que el servidor de desarrollo de PHP entregue los archivos estáticos.
+$requestedPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if (str_starts_with($requestedPath, '/assets/') && is_file(__DIR__ . $requestedPath)) {
+    return false;
+}
+
 /** @var array{database: MongoConnection, appEnv: string} $app */
 $app = require dirname(__DIR__) . '/bootstrap.php';
 
@@ -22,10 +28,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     exit;
 }
 
-$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$path = $requestedPath;
 if (($apiPosition = strpos($path, '/api/')) !== false) {
     $path = substr($path, $apiPosition);
 }
+
+if ($path === '/' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    header('Content-Type: text/html; charset=utf-8');
+    readfile(__DIR__ . '/app.html');
+    exit;
+}
+
 SessionAuth::start($app['sessionName']);
 $auth = new AuthController($app['users']);
 $assets = new AssetController($app['assets'], $app['qrCodes']);

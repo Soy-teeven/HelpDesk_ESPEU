@@ -34,3 +34,12 @@ C:\xampp\php\php.exe scripts/create_admin.php "Tu nombre" correo@ejemplo.com "Un
 - `GET|POST /api/tickets`, `GET|PATCH /api/tickets/{id}`, `POST /api/tickets/{id}/comentarios`.
 
 Los tickets calculan automáticamente el SLA: crítica 2 h, alta 4 h, media 12 h y baja 24 h. El indicador usa verde cuando queda más del 25% del tiempo, amarillo en el último 25% y rojo al vencer.
+
+## Uso del QR con celular
+
+1. Inicia Apache desde XAMPP y asegúrate de que MongoDB esté en ejecución.
+2. En la computadora, abre `http://localhost/ESPE/HelpDesk_ESPEU/public/`.
+3. En el celular conectado a la misma Wi-Fi, abre la misma dirección sustituyendo `localhost` por la IP local de la computadora, por ejemplo `http://192.168.1.50/ESPE/HelpDesk_ESPEU/public/`.
+4. Inicia sesión, abre **Nuevo ticket**, pulsa **Escanear QR** y autoriza la cámara.
+
+El QR contiene solamente el código único del activo; el sistema lo consulta y preselecciona antes de crear la incidencia.

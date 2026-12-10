@@ -1,0 +1,7 @@
+body { min-height: 100vh; }
+.ticket-status { font-size: .75rem; }
+.asset-qr { max-width: 125px; }
+#scanner video { width: 100% !important; border-radius: .5rem; }
+.ticket-card { border-left: 5px solid var(--bs-primary); }
+.sla-rojo { border-left-color: var(--bs-danger); }
+.sla-amarillo { border-left-color: var(--bs-warning); }
