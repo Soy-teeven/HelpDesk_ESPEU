@@ -15,15 +15,19 @@ function notice(message, type = 'success') { clearTimeout(noticeTimer); $('#aler
 function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
 function escapeHtml(value = '') { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; }
 function staff() { return ['administrador', 'tecnico'].includes(state.user?.rol); }
-function ticketIndicators(ticket) {
+function priorityIndicator(ticket) {
   const priorities = { critica: ['Crítica', 'priority-critical'], alta: ['Alta', 'priority-high'], media: ['Media', 'priority-medium'], baja: ['Baja', 'priority-low'] };
   const [label, className] = priorities[ticket.prioridad] || ['Sin definir', 'priority-low'];
+  return `<span class="priority-badge ${className}">Prioridad ${label}</span>`;
+}
+function slaIndicator(ticket) {
   const done = ['resuelto', 'cerrado'].includes(ticket.estado);
   const slaLabels = { verde: 'Dentro del plazo', amarillo: 'Próximo a vencer', rojo: 'Plazo vencido' };
   const slaClass = done ? 'text-bg-secondary' : ({ verde: 'text-bg-success', amarillo: 'text-bg-warning', rojo: 'text-bg-danger' }[ticket.sla.semaforo] || 'text-bg-secondary');
   const slaLabel = done ? 'SLA: ticket finalizado' : `SLA: ${slaLabels[ticket.sla.semaforo] || 'No disponible'}`;
-  return `<div class="ticket-indicators"><span class="priority-badge ${className}">Prioridad ${label}</span><span class="badge ${slaClass}">${slaLabel}</span></div>`;
+  return `<span class="badge ${slaClass}">${slaLabel}</span>`;
 }
+function ticketIndicators(ticket) { return `<div class="ticket-indicators">${priorityIndicator(ticket)}${slaIndicator(ticket)}</div>`; }
 
 function showApp() {
   $('#auth-view').classList.add('d-none'); $('#app-view').classList.remove('d-none');
@@ -69,7 +73,7 @@ function renderTickets() {
       && (!sla || (!finished && ticket.sla.semaforo === sla));
   });
   $('#ticket-count').textContent = `Mostrando ${visible.length} de ${state.tickets.length} tickets`;
-  $('#ticket-list').innerHTML = visible.length ? visible.map((ticket) => `<button type="button" class="list-group-item list-group-item-action ticket-card priority-line-${escapeHtml(ticket.prioridad)}" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="small text-secondary">${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</div></div>${ticketIndicators(ticket)}</div></button>`).join('') : `<p class="text-secondary mb-0">${state.tickets.length ? 'No hay tickets que coincidan con los filtros.' : 'No hay tickets para mostrar.'}</p>`;
+  $('#ticket-list').innerHTML = visible.length ? visible.map((ticket) => `<button type="button" class="list-group-item list-group-item-action ticket-card priority-line-${escapeHtml(ticket.prioridad)}" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="ticket-meta small text-secondary"><span>${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</span>${priorityIndicator(ticket)}</div></div>${slaIndicator(ticket)}</div></button>`).join('') : `<p class="text-secondary mb-0">${state.tickets.length ? 'No hay tickets que coincidan con los filtros.' : 'No hay tickets para mostrar.'}</p>`;
 }
 async function openTicket(id) {
   const ticket = (await api(`api/tickets/${id}`)).ticket;
