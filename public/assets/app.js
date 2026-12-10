@@ -1,4 +1,4 @@
-const state = { user: null, assets: [], scanner: null };
+const state = { user: null, assets: [], scanner: null, scanning: false, startingScanner: false };
 const $ = (selector) => document.querySelector(selector);
 
 async function api(path, options = {}) {
@@ -42,11 +42,18 @@ async function openTicket(id) {
 }
 function selectAsset(code) { const asset = state.assets.find((item) => item.codigo === code); if (!asset) { notice(`No se encontró el activo ${escapeHtml(code)}.`, 'warning'); return; } $('#ticket-asset').value = code; $('#scanner-status').textContent = `Activo seleccionado: ${asset.codigo} — ${asset.nombre}`; selectView('new-ticket'); }
 async function startScanner() {
+  if (state.scanning || state.startingScanner) { $('#scanner-status').textContent = 'La cámara ya está activa o se está iniciando.'; return; }
+  if (!window.isSecureContext) throw new Error('Para usar la cámara en el celular, abre la aplicación mediante HTTPS.');
+  if (typeof Html5Qrcode === 'undefined') throw new Error('No se pudo cargar el lector QR. Comprueba la conexión a internet.');
+  state.startingScanner = true;
+  try {
   $('#scanner').classList.remove('d-none'); $('#scanner-status').textContent = 'Solicitando cámara…';
   if (state.scanner) await state.scanner.clear().catch(() => {});
   state.scanner = new Html5Qrcode('scanner');
-  await state.scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (decodedText) => { await state.scanner.stop(); $('#scanner').classList.add('d-none'); selectAsset(decodedText.trim().toUpperCase()); }, () => {});
+  await state.scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (decodedText) => { if (!state.scanning) return; state.scanning = false; await state.scanner.stop(); $('#scanner').classList.add('d-none'); selectAsset(decodedText.trim().toUpperCase()); }, () => {});
+  state.scanning = true;
   $('#scanner-status').textContent = 'Apunta la cámara al QR del activo.';
+  } finally { state.startingScanner = false; }
 }
 
 $('#login-form').addEventListener('submit', async (event) => { event.preventDefault(); try { state.user = (await api('api/auth/login', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).user; showApp(); notice('Sesión iniciada.'); } catch (error) { notice(error.message, 'danger'); } });
@@ -56,8 +63,8 @@ $('#reload-tickets').addEventListener('click', loadTickets);
 $('#ticket-list').addEventListener('click', (event) => { const ticket = event.target.closest('[data-ticket-id]'); if (ticket) openTicket(ticket.dataset.ticketId).catch((error) => notice(error.message, 'danger')); });
 $('#ticket-detail').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.target; try { const data = formData(form); if (form.id === 'comment-form') { await api(`api/tickets/${data.id}/comentarios`, { method: 'POST', body: JSON.stringify({ mensaje: data.mensaje }) }); } else { if (!data.tecnicoId) delete data.tecnicoId; await api(`api/tickets/${data.id}`, { method: 'PATCH', body: JSON.stringify(data) }); } await loadTickets(); await openTicket(data.id); notice('Ticket actualizado.'); } catch (error) { notice(error.message, 'danger'); } });
 $('#app-tabs').addEventListener('click', (event) => { if (event.target.dataset.view) selectView(event.target.dataset.view); });
-$('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).ticket; event.currentTarget.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(error.message, 'danger'); } });
-$('#asset-form').addEventListener('submit', async (event) => { event.preventDefault(); try { const asset = (await api('api/activos', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).asset; event.currentTarget.reset(); await loadAssets(); notice(`Activo ${asset.codigo} registrado y QR generado.`); } catch (error) { notice(error.message, 'danger'); } });
-$('#open-scanner').addEventListener('click', () => startScanner().catch((error) => notice(`No se pudo abrir la cámara: ${error.message}`, 'danger')));
+$('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo crear el ticket.'), 'danger'); } finally { button.disabled = false; } });
+$('#asset-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const asset = (await api('api/activos', { method: 'POST', body: JSON.stringify(formData(form)) })).asset; form.reset(); await loadAssets(); notice(`Activo ${escapeHtml(asset.codigo)} registrado y QR generado.`); } catch (error) { notice(escapeHtml(error.message || 'No se pudo registrar el activo.'), 'danger'); } });
+$('#open-scanner').addEventListener('click', () => startScanner().catch((error) => { $('#scanner-status').textContent = 'La cámara no pudo iniciarse.'; notice(escapeHtml(error?.message || 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.'), 'danger'); }));
 
 (async () => { try { state.user = (await api('api/auth/me')).user; showApp(); } catch { showAuth(); } })();

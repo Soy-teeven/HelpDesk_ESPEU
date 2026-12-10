@@ -33,7 +33,7 @@ if (($apiPosition = strpos($path, '/api/')) !== false) {
     $path = substr($path, $apiPosition);
 }
 
-if ($path === '/' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+if (in_array($path, ['/', rtrim(dirname($_SERVER['SCRIPT_NAME']), '/'), rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/', $_SERVER['SCRIPT_NAME']], true) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: text/html; charset=utf-8');
     readfile(__DIR__ . '/app.html');
     exit;
