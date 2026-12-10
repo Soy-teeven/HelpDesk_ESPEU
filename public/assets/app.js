@@ -85,7 +85,7 @@ $('#app-tabs').addEventListener('click', (event) => { if (event.target.dataset.v
 $('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo crear el ticket.'), 'danger'); } finally { button.disabled = false; } });
 $('#asset-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const asset = (await api('api/activos', { method: 'POST', body: JSON.stringify(formData(form)) })).asset; form.reset(); await loadAssets(); notice(`Activo ${escapeHtml(asset.codigo)} registrado y QR generado.`); } catch (error) { notice(escapeHtml(error.message || 'No se pudo registrar el activo.'), 'danger'); } });
 $('#open-scanner').addEventListener('click', () => startScanner().catch((error) => { $('#scanner-status').textContent = 'La cámara no pudo iniciarse.'; notice(escapeHtml(error?.message || 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.'), 'danger'); }));
-const closeScanner = document.createElement('button'); closeScanner.id = 'close-scanner'; closeScanner.type = 'button'; closeScanner.className = 'btn btn-outline-secondary btn-sm d-none mb-2'; closeScanner.textContent = '✕ Cerrar cámara'; $('#scanner').before(closeScanner);
+const closeScanner = document.createElement('button'); closeScanner.id = 'close-scanner'; closeScanner.type = 'button'; closeScanner.className = 'btn btn-outline-secondary btn-sm d-none mb-2'; closeScanner.textContent = 'Cerrar cámara'; $('#scanner').before(closeScanner);
 closeScanner.addEventListener('click', async () => { if (state.startingScanner) { $('#scanner-status').textContent = 'Espera a que termine de iniciarse la cámara.'; return; } if (state.scanning) { state.scanning = false; await state.scanner.stop(); } $('#scanner').classList.add('d-none'); closeScanner.classList.add('d-none'); $('#scanner-status').textContent = 'Cámara cerrada.'; });
 const phoneButton = document.createElement('button'); phoneButton.type = 'button'; phoneButton.className = 'btn btn-outline-primary btn-sm mb-3'; phoneButton.textContent = 'Escanear con celular'; $('#scanner').before(phoneButton);
 phoneButton.addEventListener('click', () => { bootstrap.Modal.getOrCreateInstance($('#phone-modal')).show(); $('#create-phone-link').click(); });
@@ -107,7 +107,7 @@ async function sendMobileCode(code) {
   await api('api/enlace-movil/recibir', { method: 'POST', body: JSON.stringify({ token: mobileToken, codigo: normalized }) });
   mobileScanner.completed = true;
   $('#mobile-link-status').textContent = 'Código enviado a la computadora. Ya puedes regresar a ella.';
-  $('#mobile-qr-photo').disabled = true; $('#mobile-live-start').disabled = true;
+  $('#mobile-live-start').disabled = true;
 }
 async function stopMobileCamera() {
   if (mobileScanner.active) { mobileScanner.active = false; await mobileScanner.reader.stop(); }
@@ -116,7 +116,7 @@ async function stopMobileCamera() {
 $('#mobile-live-start').addEventListener('click', async () => {
   const status = $('#mobile-link-status');
   if (mobileScanner.active || mobileScanner.starting || mobileScanner.completed) return;
-  if (!window.isSecureContext) { status.textContent = 'La cámara en vivo necesita HTTPS seguro. Por ahora utiliza la fotografía del QR del equipo.'; return; }
+  if (!window.isSecureContext) { status.textContent = 'La cámara en vivo necesita una conexión HTTPS confiable. Solicita que configuren el acceso seguro.'; return; }
   if (typeof Html5Qrcode === 'undefined') { status.textContent = 'No se pudo cargar el lector QR. Comprueba la conexión a internet.'; return; }
   mobileScanner.starting = true; $('#mobile-live-start').disabled = true; status.textContent = 'Solicitando acceso a la cámara…';
   try {
@@ -128,24 +128,10 @@ $('#mobile-live-start').addEventListener('click', async () => {
       try { await sendMobileCode(code); await stopMobileCamera(); } catch (error) { status.textContent = error.message || 'No se pudo enviar el código. Inténtalo nuevamente.'; } finally { mobileScanner.sending = false; }
     }, () => {});
     mobileScanner.active = true; $('#mobile-live-stop').classList.remove('d-none'); status.textContent = 'Apunta al QR del equipo.';
-  } catch (error) { $('#mobile-live-reader').classList.add('d-none'); status.textContent = 'No se pudo abrir la cámara. Revisa los permisos del navegador o utiliza una fotografía.'; }
+  } catch (error) { $('#mobile-live-reader').classList.add('d-none'); status.textContent = 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.'; }
   finally { mobileScanner.starting = false; $('#mobile-live-start').disabled = mobileScanner.completed; }
 });
 $('#mobile-live-stop').addEventListener('click', async () => { try { await stopMobileCamera(); $('#mobile-link-status').textContent = 'Cámara cerrada.'; } catch { $('#mobile-link-status').textContent = 'No se pudo cerrar la cámara. Cierra esta pestaña.'; } });
-$('#mobile-qr-photo').addEventListener('change', async (event) => {
-  const input = event.currentTarget; const file = input.files[0]; if (!file || mobileScanner.completed) return;
-  const status = $('#mobile-link-status'); let reader;
-  try {
-    if (!/^[a-f0-9]{64}$/.test(mobileToken || '')) throw new Error('Enlace inválido. Genera uno nuevo en la computadora.');
-    if (typeof Html5Qrcode === 'undefined') throw new Error('No se pudo cargar el lector QR. Comprueba la conexión a internet.');
-    if (mobileScanner.active || mobileScanner.starting) throw new Error('Cierra la cámara en vivo antes de elegir una fotografía.');
-    status.textContent = 'Leyendo la imagen…'; reader = new Html5Qrcode('mobile-reader');
-    let code;
-    try { code = await reader.scanFile(file, false); } catch { throw new Error('No se pudo leer el QR. Fotografía de cerca el código del equipo, con buena luz y sin reflejos.'); }
-    await sendMobileCode(code);
-  } catch (error) { status.textContent = error?.message || 'No se pudo procesar la fotografía. Inténtalo nuevamente.'; }
-  finally { if (reader) { try { reader.clear(); } catch {} } input.value = ''; }
-});
 $('#qr-photo').addEventListener('change', async (event) => {
   const input = event.currentTarget;
   const file = input.files[0];
