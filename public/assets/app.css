@@ -5,5 +5,15 @@ body { min-height: 100vh; }
 .ticket-card { border-left: 5px solid var(--bs-primary); }
 .sla-rojo { border-left-color: var(--bs-danger); }
 .sla-amarillo { border-left-color: var(--bs-warning); }
+.priority-line-critica { border-left-color: #b42318; }
+.priority-line-alta { border-left-color: #b54708; }
+.priority-line-media { border-left-color: #175cd3; }
+.priority-line-baja { border-left-color: #667085; }
+.ticket-indicators { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.priority-badge { display: inline-block; border-radius: .375rem; padding: .35em .65em; font-size: .75em; font-weight: 700; }
+.priority-critical { background: #fee4e2; color: #912018; }
+.priority-high { background: #ffead5; color: #93370d; }
+.priority-medium { background: #dbeafe; color: #1849a9; }
+.priority-low { background: #eaecf0; color: #344054; }
 .ticket-card { cursor: pointer; }
 .comment-box { background: var(--bs-tertiary-bg); border-radius: .5rem; }

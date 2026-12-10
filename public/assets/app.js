@@ -15,6 +15,15 @@ function notice(message, type = 'success') { clearTimeout(noticeTimer); $('#aler
 function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
 function escapeHtml(value = '') { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; }
 function staff() { return ['administrador', 'tecnico'].includes(state.user?.rol); }
+function ticketIndicators(ticket) {
+  const priorities = { critica: ['Crítica', 'priority-critical'], alta: ['Alta', 'priority-high'], media: ['Media', 'priority-medium'], baja: ['Baja', 'priority-low'] };
+  const [label, className] = priorities[ticket.prioridad] || ['Sin definir', 'priority-low'];
+  const done = ['resuelto', 'cerrado'].includes(ticket.estado);
+  const slaLabels = { verde: 'Dentro del plazo', amarillo: 'Próximo a vencer', rojo: 'Plazo vencido' };
+  const slaClass = done ? 'text-bg-secondary' : ({ verde: 'text-bg-success', amarillo: 'text-bg-warning', rojo: 'text-bg-danger' }[ticket.sla.semaforo] || 'text-bg-secondary');
+  const slaLabel = done ? 'SLA: ticket finalizado' : `SLA: ${slaLabels[ticket.sla.semaforo] || 'No disponible'}`;
+  return `<div class="ticket-indicators"><span class="priority-badge ${className}">Prioridad ${label}</span><span class="badge ${slaClass}">${slaLabel}</span></div>`;
+}
 
 function showApp() {
   $('#auth-view').classList.add('d-none'); $('#app-view').classList.remove('d-none');
@@ -48,13 +57,14 @@ async function loadAssets() {
 async function loadTickets() {
   if (!state.user) return;
   const data = await api('api/tickets');
-  $('#ticket-list').innerHTML = data.tickets.length ? data.tickets.map((ticket) => `<button type="button" class="list-group-item list-group-item-action ticket-card sla-${ticket.sla.semaforo}" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="small text-secondary">${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</div></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div></button>`).join('') : '<p class="text-secondary mb-0">No hay tickets para mostrar.</p>';
+  $('#ticket-list').innerHTML = data.tickets.length ? data.tickets.map((ticket) => `<button type="button" class="list-group-item list-group-item-action ticket-card priority-line-${escapeHtml(ticket.prioridad)}" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="small text-secondary">${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</div></div>${ticketIndicators(ticket)}</div></button>`).join('') : '<p class="text-secondary mb-0">No hay tickets para mostrar.</p>';
 }
 async function openTicket(id) {
   const ticket = (await api(`api/tickets/${id}`)).ticket;
   const technicians = staff() ? (await api('api/usuarios/tecnicos')).users : [];
   const detail = $('#ticket-detail');
   detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border rounded p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
+  const oldBadge = detail.querySelector(':scope > div:first-child > .badge'); if (oldBadge) oldBadge.outerHTML = ticketIndicators(ticket);
   $('#ticket-modal')._modal ??= new bootstrap.Modal('#ticket-modal'); $('#ticket-modal')._modal.show();
   if (ticket.estado === 'cerrado') { const link = document.createElement('a'); link.className = 'btn btn-outline-secondary btn-sm mb-3'; link.href = `api/tickets/${ticket.id}/acta`; link.textContent = 'Descargar acta de cierre PDF'; detail.prepend(link); }
 }
