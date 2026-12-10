@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HelpDesk\Controller;
 
 use HelpDesk\Repository\AssetRepository;
+use HelpDesk\Repository\TicketRepository;
 use HelpDesk\Service\QrCodeService;
 use InvalidArgumentException;
 
@@ -13,6 +14,7 @@ final class AssetController
     public function __construct(
         private readonly AssetRepository $assets,
         private readonly QrCodeService $qrCodes,
+        private readonly TicketRepository $tickets,
     ) {
     }
 
@@ -47,6 +49,9 @@ final class AssetController
             throw new InvalidArgumentException('Activo no encontrado.');
         }
         $asset = $this->validate($data);
+        if ($previous->codigo !== $asset['codigo'] && $this->tickets->hasForAsset($previous->codigo)) {
+            throw new InvalidArgumentException('No se puede cambiar el código de un activo con tickets asociados.');
+        }
         $existing = $this->assets->findByCode($asset['codigo']);
         if ($existing !== null && (string) $existing->_id !== $id) {
             throw new InvalidArgumentException('El código del activo ya existe.');
@@ -67,6 +72,9 @@ final class AssetController
         $asset = $this->assets->findById($id);
         if ($asset === null) {
             throw new InvalidArgumentException('Activo no encontrado.');
+        }
+        if ($this->tickets->hasForAsset($asset->codigo)) {
+            throw new InvalidArgumentException('No se puede eliminar un activo con tickets asociados; conserva su historial.');
         }
         if (!$this->assets->delete($id)) {
             throw new InvalidArgumentException('Activo no encontrado.');

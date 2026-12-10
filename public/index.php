@@ -43,7 +43,7 @@ if (in_array($path, ['/', rtrim(dirname($_SERVER['SCRIPT_NAME']), '/'), rtrim(di
 SessionAuth::start($app['sessionName']);
 header('Cache-Control: no-store, private');
 $auth = new AuthController($app['users']);
-$assets = new AssetController($app['assets'], $app['qrCodes']);
+$assets = new AssetController($app['assets'], $app['qrCodes'], $app['tickets']);
 $tickets = new TicketController($app['tickets'], $app['assets'], $app['users'], $app['sla']);
 $requireUser = static function () use ($auth): array {
     $user = $auth->current($_SESSION['user_id'] ?? null);

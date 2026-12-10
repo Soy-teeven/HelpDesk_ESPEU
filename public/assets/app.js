@@ -35,7 +35,7 @@ function showApp() {
   document.querySelectorAll('.staff-only').forEach((element) => element.classList.toggle('d-none', !staff()));
   selectView('tickets'); loadAssets();
 }
-function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; state.assets = []; state.tickets = []; $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
+function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; state.assets = []; state.tickets = []; historyRequest++; assetHistory.hidden = true; assetHistory.replaceChildren(); resetAssetForm(); $('#ticket-form').reset(); $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
 function selectView(view) { document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view)); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); if (view === 'dashboard') loadDashboard(); }
 
 const dashboardCharts = [];
@@ -56,7 +56,7 @@ async function loadAssets() {
   if (!state.user) return;
   const data = await api('api/activos'); state.assets = data.assets;
   $('#ticket-asset').innerHTML = `<option value="">Selecciona un activo</option>${state.assets.map((asset) => `<option value="${escapeHtml(asset.codigo)}">${escapeHtml(asset.codigo)} — ${escapeHtml(asset.nombre)}</option>`).join('')}`;
-  $('#asset-list').innerHTML = state.assets.length ? state.assets.map((asset) => `<div class="col-sm-6"><div class="border rounded p-2 h-100"><div class="fw-semibold">${escapeHtml(asset.codigo)}</div><div>${escapeHtml(asset.nombre)}</div><small class="text-secondary">${escapeHtml(asset.tipo)} · ${escapeHtml(asset.ubicacion)}</small>${asset.qr ? `<img class="asset-qr d-block mt-2" alt="QR de ${escapeHtml(asset.codigo)}" src="${asset.qr}">` : ''}</div></div>`).join('') : '<p class="text-secondary">No hay activos registrados.</p>';
+  $('#asset-list').innerHTML = state.assets.length ? state.assets.map((asset) => `<div class="col-sm-6"><div class="border rounded p-2 h-100"><div class="fw-semibold">${escapeHtml(asset.codigo)}</div><div>${escapeHtml(asset.nombre)}</div><small class="text-secondary">${escapeHtml(asset.tipo)} · ${escapeHtml(asset.ubicacion)}</small>${asset.qr ? `<img class="asset-qr d-block mt-2" alt="QR de ${escapeHtml(asset.codigo)}" src="${asset.qr}">` : ''}<div class="d-flex gap-2 mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-edit-asset="${escapeHtml(asset.id)}">Editar</button><button type="button" class="btn btn-sm btn-outline-danger" data-delete-asset="${escapeHtml(asset.id)}">Eliminar</button></div></div></div>`).join('') : '<p class="text-secondary">No hay activos registrados.</p>';
 }
 async function loadTickets() {
   if (!state.user) return;
@@ -84,7 +84,20 @@ async function openTicket(id) {
   $('#ticket-modal')._modal ??= new bootstrap.Modal('#ticket-modal'); $('#ticket-modal')._modal.show();
   if (ticket.estado === 'cerrado') { const link = document.createElement('a'); link.className = 'btn btn-outline-secondary btn-sm mb-3'; link.href = `api/tickets/${ticket.id}/acta`; link.textContent = 'Descargar acta de cierre PDF'; detail.prepend(link); }
 }
-function selectAsset(code) { const asset = state.assets.find((item) => item.codigo === code); if (!asset) { notice(`No se encontró el activo ${escapeHtml(code)}.`, 'warning'); return; } $('#ticket-asset').value = code; $('#scanner-status').textContent = `Activo seleccionado: ${asset.codigo} — ${asset.nombre}`; selectView('new-ticket'); }
+function selectAsset(code) { const asset = state.assets.find((item) => item.codigo === code); if (!asset) { notice(`No se encontró el activo ${escapeHtml(code)}.`, 'warning'); return; } $('#ticket-asset').value = code; $('#ticket-asset').dispatchEvent(new Event('change')); $('#scanner-status').textContent = `Activo seleccionado: ${asset.codigo} — ${asset.nombre}`; selectView('new-ticket'); }
+const assetHistory = document.createElement('div'); assetHistory.className = 'border rounded p-2 mb-3'; assetHistory.hidden = true; $('#ticket-asset').closest('.input-group').after(assetHistory);
+let historyRequest = 0;
+$('#ticket-asset').addEventListener('change', async () => {
+  const code = $('#ticket-asset').value; const request = ++historyRequest;
+  if (!code) { assetHistory.hidden = true; assetHistory.replaceChildren(); return; }
+  assetHistory.hidden = false; assetHistory.textContent = 'Cargando historial del equipo…';
+  try {
+    const data = await api(`api/tickets?activoCodigo=${encodeURIComponent(code)}`);
+    if (request !== historyRequest) return;
+    const heading = staff() ? 'Historial de fallas del equipo' : 'Tus tickets anteriores de este equipo';
+    assetHistory.innerHTML = `<strong class="small">${heading}</strong>${data.tickets.length ? `<ul class="small mb-0 mt-1">${data.tickets.map((ticket) => `<li>${escapeHtml(ticket.codigo)} — ${escapeHtml(ticket.titulo)} (${escapeHtml(ticket.estado.replace('_', ' '))})</li>`).join('')}</ul>` : '<p class="small text-secondary mb-0">No hay tickets anteriores disponibles.</p>'}`;
+  } catch { if (request === historyRequest) assetHistory.textContent = 'No se pudo cargar el historial del equipo.'; }
+});
 async function startScanner() {
   if (state.scanning || state.startingScanner) { $('#scanner-status').textContent = 'La cámara ya está activa o se está iniciando.'; return; }
   if (!window.isSecureContext) throw new Error('Para usar la cámara en el celular, abre la aplicación mediante HTTPS.');
@@ -111,7 +124,19 @@ $('#ticket-list').addEventListener('click', (event) => { const ticket = event.ta
 $('#ticket-detail').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.target; try { const data = formData(form); if (form.id === 'comment-form') { await api(`api/tickets/${data.id}/comentarios`, { method: 'POST', body: JSON.stringify({ mensaje: data.mensaje }) }); } else { if (!data.tecnicoId) delete data.tecnicoId; await api(`api/tickets/${data.id}`, { method: 'PATCH', body: JSON.stringify(data) }); } await loadTickets(); await openTicket(data.id); notice('Ticket actualizado.'); } catch (error) { notice(error.message, 'danger'); } });
 $('#app-tabs').addEventListener('click', (event) => { if (event.target.dataset.view) selectView(event.target.dataset.view); });
 $('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo crear el ticket.'), 'danger'); } finally { button.disabled = false; } });
-$('#asset-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const asset = (await api('api/activos', { method: 'POST', body: JSON.stringify(formData(form)) })).asset; form.reset(); await loadAssets(); notice(`Activo ${escapeHtml(asset.codigo)} registrado y QR generado.`); } catch (error) { notice(escapeHtml(error.message || 'No se pudo registrar el activo.'), 'danger'); } });
+const assetForm = $('#asset-form');
+const cancelAssetEdit = document.createElement('button'); cancelAssetEdit.type = 'button'; cancelAssetEdit.className = 'btn btn-outline-secondary ms-2 d-none'; cancelAssetEdit.textContent = 'Cancelar edición'; assetForm.append(cancelAssetEdit);
+function resetAssetForm() { assetForm.reset(); delete assetForm.dataset.editId; assetForm.querySelector('button[type="submit"], button:not([type])').textContent = 'Guardar activo'; cancelAssetEdit.classList.add('d-none'); }
+cancelAssetEdit.addEventListener('click', resetAssetForm);
+$('#asset-list').addEventListener('click', async (event) => {
+  const edit = event.target.closest('[data-edit-asset]'); const remove = event.target.closest('[data-delete-asset]');
+  const asset = state.assets.find((item) => item.id === (edit?.dataset.editAsset || remove?.dataset.deleteAsset));
+  if (!asset) return;
+  if (edit) { for (const [key, value] of Object.entries(asset)) { if (assetForm.elements.namedItem(key)) assetForm.elements.namedItem(key).value = value ?? ''; } assetForm.dataset.editId = asset.id; assetForm.querySelector('button[type="submit"], button:not([type])').textContent = 'Actualizar activo'; cancelAssetEdit.classList.remove('d-none'); assetForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (!window.confirm(`¿Eliminar el activo ${asset.codigo}? Esta acción no se puede deshacer.`)) return;
+  try { await api(`api/activos/${asset.id}`, { method: 'DELETE' }); if (assetForm.dataset.editId === asset.id) resetAssetForm(); await loadAssets(); notice('Activo eliminado.'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo eliminar el activo.'), 'danger'); }
+});
+assetForm.addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const id = form.dataset.editId; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const asset = (await api(id ? `api/activos/${id}` : 'api/activos', { method: id ? 'PUT' : 'POST', body: JSON.stringify(formData(form)) })).asset; resetAssetForm(); await loadAssets(); notice(`Activo ${escapeHtml(asset.codigo)} ${id ? 'actualizado' : 'registrado'} correctamente.`); } catch (error) { notice(escapeHtml(error.message || 'No se pudo guardar el activo.'), 'danger'); } finally { button.disabled = false; } });
 $('#open-scanner').addEventListener('click', () => startScanner().catch((error) => { $('#scanner-status').textContent = 'La cámara no pudo iniciarse.'; notice(escapeHtml(error?.message || 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.'), 'danger'); }));
 const scannerActions = document.createElement('div'); scannerActions.className = 'd-flex flex-wrap align-items-center gap-2 mb-3'; $('#scanner').before(scannerActions);
 const closeScanner = document.createElement('button'); closeScanner.id = 'close-scanner'; closeScanner.type = 'button'; closeScanner.className = 'btn btn-outline-secondary btn-sm d-none'; closeScanner.textContent = 'Cerrar cámara'; scannerActions.append(closeScanner);

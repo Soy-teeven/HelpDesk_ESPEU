@@ -41,6 +41,11 @@ final class TicketRepository
         return $this->collection->findOne(['codigo' => strtoupper($code)]);
     }
 
+    public function hasForAsset(string $code): bool
+    {
+        return $this->collection->countDocuments(['activo.codigo' => $code], ['limit' => 1]) > 0;
+    }
+
     public function create(array $ticket): string
     {
         return (string) $this->collection->insertOne($ticket)->getInsertedId();
