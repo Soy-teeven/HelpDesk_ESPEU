@@ -7,6 +7,7 @@ use HelpDesk\Http\Request;
 use HelpDesk\Infrastructure\MongoConnection;
 use HelpDesk\Controller\AuthController;
 use HelpDesk\Controller\AssetController;
+use HelpDesk\Controller\TicketController;
 use HelpDesk\Security\SessionAuth;
 
 /** @var array{database: MongoConnection, appEnv: string} $app */
@@ -28,6 +29,7 @@ if (($apiPosition = strpos($path, '/api/')) !== false) {
 SessionAuth::start($app['sessionName']);
 $auth = new AuthController($app['users']);
 $assets = new AssetController($app['assets'], $app['qrCodes']);
+$tickets = new TicketController($app['tickets'], $app['assets'], $app['users'], $app['sla']);
 $requireUser = static function () use ($auth): array {
     $user = $auth->current($_SESSION['user_id'] ?? null);
     if ($user === null) {
@@ -91,6 +93,34 @@ try {
     if ($path === '/api/activos' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $requireStaff();
         JsonResponse::send(['asset' => $assets->create(Request::json())], 201);
+    }
+
+    if ($path === '/api/tickets' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        $user = $requireUser();
+        JsonResponse::send(['tickets' => $tickets->list($user, is_string($_GET['activoCodigo'] ?? null) ? $_GET['activoCodigo'] : null)]);
+    }
+
+    if ($path === '/api/tickets' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        JsonResponse::send(['ticket' => $tickets->create(Request::json(), $requireUser())], 201);
+    }
+
+    if (preg_match('#^/api/tickets/([a-f\d]{24})/comentarios$#i', $path, $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $data = Request::json();
+        JsonResponse::send(['ticket' => $tickets->addComment($matches[1], (string) ($data['mensaje'] ?? ''), $requireUser())]);
+    }
+
+    if (preg_match('#^/api/tickets/([a-f\d]{24})$#i', $path, $matches)) {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            $ticket = $tickets->get($matches[1], $requireUser());
+            if ($ticket === null) {
+                JsonResponse::send(['error' => 'Ticket no encontrado.'], 404);
+            }
+            JsonResponse::send(['ticket' => $ticket]);
+        }
+        if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['PUT', 'PATCH'], true)) {
+            $requireStaff();
+            JsonResponse::send(['ticket' => $tickets->update($matches[1], Request::json())]);
+        }
     }
 
     if (preg_match('#^/api/activos/([A-Z0-9-]+)/qr$#i', $path, $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {

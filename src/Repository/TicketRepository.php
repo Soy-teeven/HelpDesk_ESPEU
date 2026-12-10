@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HelpDesk\Repository;
+
+use HelpDesk\Infrastructure\MongoConnection;
+use MongoDB\BSON\ObjectId;
+use MongoDB\Collection;
+
+final class TicketRepository
+{
+    private Collection $collection;
+
+    public function __construct(MongoConnection $connection)
+    {
+        $this->collection = $connection->database()->selectCollection('tickets');
+        $this->collection->createIndex(['codigo' => 1], ['unique' => true]);
+        $this->collection->createIndex(['reportero.id' => 1, 'creadoEn' => -1]);
+        $this->collection->createIndex(['tecnico.id' => 1, 'estado' => 1]);
+        $this->collection->createIndex(['activo.codigo' => 1]);
+    }
+
+    /** @return list<object> */
+    public function list(array $filter): array
+    {
+        return $this->collection->find($filter, ['sort' => ['creadoEn' => -1]])->toArray();
+    }
+
+    public function findById(string $id): ?object
+    {
+        if (!preg_match('/^[a-f\d]{24}$/i', $id)) {
+            return null;
+        }
+
+        return $this->collection->findOne(['_id' => new ObjectId($id)]);
+    }
+
+    public function findByCode(string $code): ?object
+    {
+        return $this->collection->findOne(['codigo' => strtoupper($code)]);
+    }
+
+    public function create(array $ticket): string
+    {
+        return (string) $this->collection->insertOne($ticket)->getInsertedId();
+    }
+
+    public function update(string $id, array $changes): bool
+    {
+        return $this->collection->updateOne(
+            ['_id' => new ObjectId($id)],
+            ['$set' => $changes],
+        )->getMatchedCount() === 1;
+    }
+
+    public function addComment(string $id, array $comment): bool
+    {
+        return $this->collection->updateOne(
+            ['_id' => new ObjectId($id)],
+            ['$push' => ['comentarios' => $comment], '$set' => ['actualizadoEn' => new \MongoDB\BSON\UTCDateTime()]],
+        )->getMatchedCount() === 1;
+    }
+}

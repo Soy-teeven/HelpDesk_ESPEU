@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Dotenv\Dotenv;
 use HelpDesk\Infrastructure\MongoConnection;
 use HelpDesk\Repository\AssetRepository;
+use HelpDesk\Repository\TicketRepository;
 use HelpDesk\Repository\UserRepository;
 use HelpDesk\Service\QrCodeService;
+use HelpDesk\Service\SlaService;
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -26,4 +28,6 @@ return [
     'users' => new UserRepository($database),
     'assets' => new AssetRepository($database),
     'qrCodes' => new QrCodeService(__DIR__ . '/storage/qrcodes'),
+    'tickets' => new TicketRepository($database),
+    'sla' => new SlaService(),
 ];
