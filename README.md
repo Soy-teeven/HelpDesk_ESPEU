@@ -43,3 +43,15 @@ Los tickets calculan automáticamente el SLA: crítica 2 h, alta 4 h, media 12 h
 4. Inicia sesión, abre **Nuevo ticket**, pulsa **Escanear QR** y autoriza la cámara.
 
 El QR contiene solamente el código único del activo; el sistema lo consulta y preselecciona antes de crear la incidencia.
+
+## Datos semilla para demostración
+
+Ejecuta el siguiente comando para cargar datos de demostración. Es idempotente: borra y vuelve a crear solamente los documentos marcados como semilla.
+
+```powershell
+C:\xampp\php\php.exe scripts/seed_demo.php
+```
+
+Se crean 3 usuarios, 10 activos con QR y 15 tickets con comentarios y distintos estados/SLA. Cuenta de demostración administrativa: `admin.demo@espeu.local` / `Admin123!`.
+
+> Estas credenciales son solo para desarrollo y sustentación local. No las uses en un despliegue real.
