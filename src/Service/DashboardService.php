@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+namespace HelpDesk\Service;
+
+use HelpDesk\Infrastructure\MongoConnection;
+
+final class DashboardService
+{
+    public function __construct(private readonly MongoConnection $connection) {}
+
+    public function metrics(): array
+    {
+        $tickets = $this->connection->database()->selectCollection('tickets');
+        $states = $tickets->aggregate([
+            ['$group' => ['_id' => '$estado', 'total' => ['$sum' => 1]]],
+            ['$sort' => ['_id' => 1]],
+        ])->toArray();
+        $technicians = $tickets->aggregate([
+            ['$match' => ['tecnico.id' => ['$exists' => true, '$ne' => null]]],
+            ['$group' => ['_id' => ['id' => '$tecnico.id', 'nombre' => '$tecnico.nombre'], 'total' => ['$sum' => 1]]],
+            ['$sort' => ['total' => -1, '_id.nombre' => 1]],
+        ])->toArray();
+        // Solo los tickets resueltos cuentan para el cumplimiento histórico.
+        $sla = $tickets->aggregate([
+            ['$match' => ['resueltoEn' => ['$type' => 'date'], 'venceEn' => ['$type' => 'date']]],
+            ['$group' => [
+                '_id' => ['$dateToString' => ['format' => '%Y-%m', 'date' => '$resueltoEn', 'timezone' => 'America/Guayaquil']],
+                'cumplidos' => ['$sum' => ['$cond' => [['$lte' => ['$resueltoEn', '$venceEn']], 1, 0]]],
+                'incumplidos' => ['$sum' => ['$cond' => [['$gt' => ['$resueltoEn', '$venceEn']], 1, 0]]],
+            ]],
+            ['$sort' => ['_id' => 1]],
+        ])->toArray();
+        return [
+            'estados' => array_map(static fn ($row) => ['estado' => $row->_id, 'total' => $row->total], $states),
+            'tecnicos' => array_map(static fn ($row) => ['id' => $row->_id->id, 'nombre' => $row->_id->nombre, 'total' => $row->total], $technicians),
+            'sla' => array_map(static function ($row) { $total = $row->cumplidos + $row->incumplidos; return ['periodo' => $row->_id, 'cumplidos' => $row->cumplidos, 'incumplidos' => $row->incumplidos, 'porcentajeCumplido' => $total ? round($row->cumplidos * 100 / $total, 1) : 0, 'porcentajeIncumplido' => $total ? round($row->incumplidos * 100 / $total, 1) : 0]; }, $sla),
+        ];
+    }
+}

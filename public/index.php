@@ -9,6 +9,7 @@ use HelpDesk\Controller\AuthController;
 use HelpDesk\Controller\AssetController;
 use HelpDesk\Controller\TicketController;
 use HelpDesk\Security\SessionAuth;
+use HelpDesk\Service\DashboardService;
 
 // Permite que el servidor de desarrollo de PHP entregue los archivos estáticos.
 $requestedPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -59,6 +60,10 @@ $requireStaff = static function () use ($requireUser): array {
 };
 
 try {
+    if ($path === '/api/dashboard' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        $requireStaff();
+        JsonResponse::send((new DashboardService($app['database']))->metrics());
+    }
     if ($path === '/api/health' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         JsonResponse::send([
             'status' => 'ok',

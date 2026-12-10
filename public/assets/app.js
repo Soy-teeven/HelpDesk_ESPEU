@@ -20,7 +20,21 @@ function showApp() {
   loadAssets(); loadTickets();
 }
 function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; }
-function selectView(view) { document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view)); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); }
+function selectView(view) { document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view)); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); if (view === 'dashboard') loadDashboard(); }
+
+const dashboardCharts = [];
+async function loadDashboard() {
+  try {
+    if (typeof Chart === 'undefined') throw new Error('No se pudo cargar Chart.js. Comprueba la conexión a internet.');
+    const data = await api('api/dashboard');
+    dashboardCharts.splice(0).forEach((chart) => chart.destroy());
+    $('#dashboard-error').textContent = data.sla.length ? '' : 'No hay tickets con fecha de resolución para calcular el SLA histórico.';
+    const options = { responsive: true, maintainAspectRatio: false };
+    dashboardCharts.push(new Chart($('#chart-states'), { type: 'doughnut', data: { labels: data.estados.map((x) => x.estado.replace('_', ' ')), datasets: [{ data: data.estados.map((x) => x.total), backgroundColor: ['#0d6efd', '#ffc107', '#198754', '#6c757d'] }] }, options }));
+    dashboardCharts.push(new Chart($('#chart-techs'), { type: 'bar', data: { labels: data.tecnicos.map((x) => x.nombre), datasets: [{ label: 'Tickets asignados', data: data.tecnicos.map((x) => x.total), backgroundColor: '#0d6efd' }] }, options: { ...options, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
+    dashboardCharts.push(new Chart($('#chart-sla'), { type: 'bar', data: { labels: data.sla.map((x) => x.periodo), datasets: [{ label: 'Cumplidos (%)', data: data.sla.map((x) => x.porcentajeCumplido), backgroundColor: '#198754' }, { label: 'Incumplidos (%)', data: data.sla.map((x) => x.porcentajeIncumplido), backgroundColor: '#dc3545' }] }, options: { ...options, scales: { y: { beginAtZero: true, max: 100 } } } }));
+  } catch (error) { $('#dashboard-error').textContent = error.message || 'No se pudieron cargar los indicadores.'; }
+}
 
 async function loadAssets() {
   if (!state.user) return;
@@ -60,6 +74,7 @@ $('#login-form').addEventListener('submit', async (event) => { event.preventDefa
 $('#register-form').addEventListener('submit', async (event) => { event.preventDefault(); try { state.user = (await api('api/auth/register', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).user; showApp(); notice('Cuenta creada correctamente.'); } catch (error) { notice(error.message, 'danger'); } });
 $('#logout-button').addEventListener('click', async () => { await api('api/auth/logout', { method: 'POST' }); state.user = null; showAuth(); });
 $('#reload-tickets').addEventListener('click', loadTickets);
+$('#reload-dashboard').addEventListener('click', loadDashboard);
 $('#ticket-list').addEventListener('click', (event) => { const ticket = event.target.closest('[data-ticket-id]'); if (ticket) openTicket(ticket.dataset.ticketId).catch((error) => notice(error.message, 'danger')); });
 $('#ticket-detail').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.target; try { const data = formData(form); if (form.id === 'comment-form') { await api(`api/tickets/${data.id}/comentarios`, { method: 'POST', body: JSON.stringify({ mensaje: data.mensaje }) }); } else { if (!data.tecnicoId) delete data.tecnicoId; await api(`api/tickets/${data.id}`, { method: 'PATCH', body: JSON.stringify(data) }); } await loadTickets(); await openTicket(data.id); notice('Ticket actualizado.'); } catch (error) { notice(error.message, 'danger'); } });
 $('#app-tabs').addEventListener('click', (event) => { if (event.target.dataset.view) selectView(event.target.dataset.view); });

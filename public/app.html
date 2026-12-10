@@ -28,7 +28,8 @@
 
     <section id="app-view" class="d-none">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><h1 class="h3 mb-0">Mesa de ayuda</h1><p class="text-secondary mb-0">Tickets y activos tecnológicos.</p></div><button id="logout-button" class="btn btn-outline-danger btn-sm">Cerrar sesión</button></div>
-      <ul class="nav nav-tabs mb-3" id="app-tabs"><li class="nav-item"><button class="nav-link active" data-view="tickets">Tickets</button></li><li class="nav-item"><button class="nav-link" data-view="new-ticket">Nuevo ticket</button></li><li class="nav-item staff-only d-none"><button class="nav-link" data-view="assets">Activos</button></li></ul>
+      <ul class="nav nav-tabs mb-3" id="app-tabs"><li class="nav-item"><button class="nav-link active" data-view="tickets">Tickets</button></li><li class="nav-item"><button class="nav-link" data-view="new-ticket">Nuevo ticket</button></li><li class="nav-item staff-only d-none"><button class="nav-link" data-view="assets">Activos</button></li><li class="nav-item staff-only d-none"><button class="nav-link" data-view="dashboard">Dashboard</button></li></ul>
+      <section data-panel="dashboard" class="d-none"><div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Indicadores de soporte</h2><button id="reload-dashboard" class="btn btn-sm btn-outline-primary">Actualizar</button></div><div id="dashboard-error" class="text-secondary mb-2"></div><div class="row g-3"><div class="col-lg-6"><div class="card card-body h-100"><h3 class="h6">Tickets por estado</h3><div style="height:280px"><canvas id="chart-states"></canvas></div></div></div><div class="col-lg-6"><div class="card card-body h-100"><h3 class="h6">Tickets asignados por técnico</h3><div style="height:280px"><canvas id="chart-techs"></canvas></div></div></div><div class="col-12"><div class="card card-body"><h3 class="h6">SLA de tickets resueltos por mes (%)</h3><p class="small text-secondary">Se compara la fecha de resolución con el plazo. Los tickets sin fecha de resolución no se incluyen.</p><div style="height:280px"><canvas id="chart-sla"></canvas></div></div></div></div></section>
 
       <section data-panel="tickets"><div class="card shadow-sm"><div class="card-body"><div class="d-flex justify-content-between align-items-center"><h2 class="h5">Tickets</h2><button id="reload-tickets" class="btn btn-sm btn-outline-primary">Actualizar</button></div><div id="ticket-list" class="list-group list-group-flush"></div></div></div></section>
 
@@ -40,6 +41,7 @@
   <div class="modal fade" id="ticket-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5">Detalle del ticket</h2><button class="btn-close" data-bs-dismiss="modal"></button></div><div id="ticket-detail" class="modal-body"></div></div></div></div>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>
