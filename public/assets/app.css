@@ -196,6 +196,14 @@ body { min-height: 100vh; }
 .ticket-meta .priority-badge { font-size: .85em; padding: .2em .5em; }
 .priority-badge { display: inline-block; padding: .35em .65em; font-size: .75em; font-weight: 700; }
 .ticket-card { cursor: pointer; }
+#ticket-filters > .col-12 { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.user-access-form, .ticket-card { overflow-wrap: anywhere; }
+
+@media (max-width: 380px) {
+  #ticket-form .input-group { gap: .5rem; }
+  #ticket-form .input-group > .form-select { flex: 1 0 100%; width: 100%; }
+  #ticket-form .input-group > .btn { width: 100%; margin-left: 0; }
+}
 
 .floating-field { position: relative; margin: 1rem 0 1.2rem; }
 .floating-field .form-control { min-height: 3rem; }
