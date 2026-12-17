@@ -73,7 +73,7 @@ function selectView(view) {
 
 const dashboardCharts = [];
 const palette = getComputedStyle(document.documentElement);
-const alertColor = (name) => palette.getPropertyValue(`--signal-${name}`).trim() + '80';
+const alertColor = (name) => palette.getPropertyValue(`--signal-${name}`).trim();
 async function loadDashboard() {
   try {
     if (typeof Chart === 'undefined') throw new Error('No se pudo cargar Chart.js. Comprueba la conexión a internet.');
@@ -135,7 +135,7 @@ function renderTickets() {
   $('#ticket-list').innerHTML = visible.length ? visible.map(ticketRow).join('') : `<p class="text-secondary mb-0">${state.tickets.length ? 'No hay tickets que coincidan con los filtros.' : 'No hay tickets para mostrar.'}</p>`;
 }
 function ticketRow(ticket) {
-  return `<button type="button" class="list-group-item list-group-item-action ticket-card priority-line-${escapeHtml(ticket.prioridad)}" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="ticket-meta small text-secondary"><span>${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</span>${priorityIndicator(ticket)}</div></div>${slaIndicator(ticket)}</div></button>`;
+  return `<button type="button" class="list-group-item list-group-item-action ticket-card" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="ticket-meta small text-secondary"><span>${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</span>${priorityIndicator(ticket)}</div></div>${slaIndicator(ticket)}</div></button>`;
 }
 async function openTicket(id) {
   const ticket = (await api(`api/tickets/${id}`)).ticket;

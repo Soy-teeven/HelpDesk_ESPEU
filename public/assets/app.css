@@ -84,8 +84,6 @@ main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
 #dashboard-error:empty { display: none; }
 .dashboard-grid, .new-ticket-grid { display: grid; gap: 1rem; }
 .dashboard-grid > .card, .new-ticket-grid > .card {
-  --bs-card-bg: #fff;
-  --bs-card-border-color: #000;
   min-width: 0;
 }
 .chart-frame { position: relative; flex: 1; min-height: 12rem; }
@@ -113,11 +111,29 @@ main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
 }
 
 .overview-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
-.overview-metric { padding: 1rem; border-left: .25rem solid var(--signal); background: color-mix(in srgb, var(--signal) 20%, white); }
+.overview-metric {
+  padding: 1rem;
+  box-shadow: inset 0 .4rem 0 var(--metric-color);
+}
+.overview-metric:has(#overview-active) { --metric-color: var(--signal-blue); }
+.overview-metric:has(#overview-unassigned) { --metric-color: var(--signal-yellow); }
+.overview-metric:has(#overview-overdue) { --metric-color: var(--signal-red); }
+.overview-metric:has(#overview-finished) { --metric-color: var(--signal-green); }
 .overview-metric dt { font-weight: 500; }
 .overview-metric dd { font-size: 1.75rem; font-weight: 700; margin: 0; }
 .card { --bs-card-bg: var(--surface); --bs-card-border-color: var(--color-2); }
-.modal-content { --bs-modal-bg: var(--surface); }
+#app-view .card { --bs-card-bg: #fff; --bs-card-border-color: #000; }
+:is(#ticket-modal, #phone-modal) .modal-content {
+  --bs-modal-bg: #fff;
+  --bs-modal-border-color: #000;
+  --bs-modal-header-border-color: #000;
+}
+:is(#app-view, #ticket-modal) .border {
+  --bs-border-color: #000;
+  background: #fff;
+}
+.overview-metric, .comment-box { border: 1px solid #000; background: #fff; }
+#app-view .list-group { --bs-list-group-border-color: #000; }
 .nav-pills { --bs-nav-pills-link-active-bg: var(--color-4); }
 .btn-primary {
   --bs-btn-bg: var(--color-4);
@@ -146,10 +162,10 @@ main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
 }
 .form-control:focus { border-color: var(--color-3); box-shadow: 0 0 0 .25rem rgb(111 85 55 / .22); }
 
-.signal-green, .alert-success, .text-bg-success, .priority-low { --signal: var(--signal-green); }
-.signal-red, .alert-danger, .text-bg-danger, .priority-critical { --signal: var(--signal-red); }
-.signal-yellow, .alert-warning, .text-bg-warning, .priority-high { --signal: var(--signal-yellow); }
-.signal-blue, .alert-info, .alert-primary, .alert-secondary, .text-bg-secondary, .priority-medium { --signal: var(--signal-blue); }
+.alert-success, .text-bg-success, .priority-low { --signal: var(--signal-green); }
+.alert-danger, .text-bg-danger, .priority-critical { --signal: var(--signal-red); }
+.alert-warning, .text-bg-warning, .priority-high { --signal: var(--signal-yellow); }
+.alert-info, .alert-primary, .alert-secondary, .text-bg-secondary, .priority-medium { --signal: var(--signal-blue); }
 .alert:is(.alert-success, .alert-danger, .alert-warning, .alert-info, .alert-primary, .alert-secondary) {
   --bs-alert-color: #000;
   --bs-alert-bg: color-mix(in srgb, var(--signal) 18%, var(--surface));
@@ -165,19 +181,11 @@ body { min-height: 100vh; }
 .ticket-status { font-size: .75rem; }
 .asset-qr { max-width: 125px; }
 #scanner video { width: 100% !important; }
-.ticket-card { border-left: 5px solid var(--bs-primary); }
-.sla-rojo { border-left-color: var(--bs-danger); }
-.sla-amarillo { border-left-color: var(--bs-warning); }
-.priority-line-critica { border-left-color: var(--signal-red); }
-.priority-line-alta { border-left-color: var(--signal-yellow); }
-.priority-line-media { border-left-color: var(--signal-blue); }
-.priority-line-baja { border-left-color: var(--signal-green); }
 .ticket-indicators { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .ticket-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .2rem; }
 .ticket-meta .priority-badge { font-size: .85em; padding: .2em .5em; }
 .priority-badge { display: inline-block; padding: .35em .65em; font-size: .75em; font-weight: 700; }
 .ticket-card { cursor: pointer; }
-.comment-box { background: var(--bs-tertiary-bg); }
 
 .floating-field { position: relative; margin: 1rem 0 1.2rem; }
 .floating-field .form-control { min-height: 3rem; }
