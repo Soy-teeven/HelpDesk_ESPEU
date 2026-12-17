@@ -24,7 +24,13 @@ async function api(path, options = {}) {
 }
 
 let noticeTimer;
-function notice(message, type = 'success') { clearTimeout(noticeTimer); $('#alert-box').innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`; noticeTimer = setTimeout(() => { $('#alert-box').innerHTML = ''; }, 10000); }
+function notice(message, type = 'success') {
+  clearTimeout(noticeTimer);
+  const container = $('#alert-box');
+  container.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert"><span></span><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button></div>`;
+  container.querySelector('span').textContent = message;
+  noticeTimer = setTimeout(() => container.replaceChildren(), 10000);
+}
 function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
 function escapeHtml(value = '') { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; }
 function staff() { return ['administrador', 'tecnico'].includes(state.user?.rol); }
@@ -108,7 +114,7 @@ async function loadOverview() {
     $('#overview-unassigned').textContent = active.filter((ticket) => !ticket.tecnico).length;
     $('#overview-overdue').textContent = active.filter((ticket) => ticket.sla.semaforo === 'rojo').length;
     $('#overview-finished').textContent = tickets.length - active.length;
-    const recent = tickets.toSorted((a, b) => Date.parse(b.creadoEn) - Date.parse(a.creadoEn)).slice(0, 5);
+    const recent = [...tickets].sort((a, b) => Date.parse(b.creadoEn) - Date.parse(a.creadoEn)).slice(0, 5);
     $('#overview-recent').innerHTML = recent.length ? recent.map(ticketRow).join('') : '<p class="mb-0">Aún no hay tickets.</p>';
     status.textContent = '';
     content.hidden = false;
@@ -135,13 +141,13 @@ async function openTicket(id) {
   const ticket = (await api(`api/tickets/${id}`)).ticket;
   const technicians = staff() ? (await api('api/usuarios/tecnicos')).users : [];
   const detail = $('#ticket-detail');
-  detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
+  detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2" maxlength="2000"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
   const oldBadge = detail.querySelector(':scope > div:first-child > .badge'); if (oldBadge) oldBadge.outerHTML = ticketIndicators(ticket);
   addFloatingLabels(detail);
   $('#ticket-modal')._modal ??= new bootstrap.Modal('#ticket-modal'); $('#ticket-modal')._modal.show();
   if (ticket.estado === 'cerrado') { const link = document.createElement('a'); link.className = 'btn btn-outline-secondary btn-sm mb-3'; link.href = `api/tickets/${ticket.id}/acta`; link.textContent = 'Descargar acta de cierre PDF'; detail.prepend(link); }
 }
-function selectAsset(code) { const asset = state.assets.find((item) => item.codigo === code); if (!asset) { notice(`No se encontró el activo ${escapeHtml(code)}.`, 'warning'); return; } $('#ticket-asset').value = code; $('#ticket-asset').dispatchEvent(new Event('change')); $('#scanner-status').textContent = `Activo seleccionado: ${asset.codigo} — ${asset.nombre}`; selectView('new-ticket'); }
+function selectAsset(code) { const asset = state.assets.find((item) => item.codigo === code); if (!asset) { notice(`No se encontró el activo ${code}.`, 'warning'); return; } $('#ticket-asset').value = code; $('#ticket-asset').dispatchEvent(new Event('change')); $('#scanner-status').textContent = `Activo seleccionado: ${asset.codigo} — ${asset.nombre}`; selectView('new-ticket'); }
 const assetHistory = document.createElement('div'); assetHistory.className = 'border p-2 mb-3'; assetHistory.hidden = true; $('#ticket-asset').closest('.input-group').after(assetHistory);
 let historyRequest = 0;
 $('#ticket-asset').addEventListener('change', async () => {
@@ -170,8 +176,23 @@ async function startScanner() {
   } finally { state.startingScanner = false; }
 }
 
-$('#login-form').addEventListener('submit', async (event) => { event.preventDefault(); try { state.user = (await api('api/auth/login', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).user; showApp(); notice('Sesión iniciada.'); } catch (error) { notice(error.message, 'danger'); } });
-$('#register-form').addEventListener('submit', async (event) => { event.preventDefault(); try { state.user = (await api('api/auth/register', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).user; showApp(); notice('Cuenta creada correctamente.'); } catch (error) { notice(error.message, 'danger'); } });
+for (const [form, endpoint, message] of [
+  ['#login-form', 'login', 'Sesión iniciada.'],
+  ['#register-form', 'register', 'Cuenta creada correctamente.'],
+]) {
+  $(form).addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = formData(event.currentTarget);
+    try {
+      const response = await api(`api/auth/${endpoint}`, { method: 'POST', body: JSON.stringify(data) });
+      state.user = response.user;
+      showApp();
+      notice(message);
+    } catch (error) {
+      notice(error.message, 'danger');
+    }
+  });
+}
 $('#logout-button').addEventListener('click', async () => { await api('api/auth/logout', { method: 'POST' }); bootstrap.Offcanvas.getInstance($('#app-menu'))?.hide(); state.user = null; showAuth(); });
 $('#reload-tickets').addEventListener('click', loadTickets);
 $('#ticket-filters').addEventListener('change', renderTickets);
@@ -189,7 +210,7 @@ $('#app-tabs').addEventListener('click', (event) => { const button = event.targe
   if (!button) return;
   selectView(button.dataset.view);
   bootstrap.Offcanvas.getInstance($('#app-menu'))?.hide(); });
-$('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo crear el ticket.'), 'danger'); } finally { button.disabled = false; } });
+$('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(error.message || 'No se pudo crear el ticket.', 'danger'); } finally { button.disabled = false; } });
 const assetForm = $('#asset-form');
 const cancelAssetEdit = document.createElement('button'); cancelAssetEdit.type = 'button'; cancelAssetEdit.className = 'btn btn-outline-secondary ms-2 d-none'; cancelAssetEdit.textContent = 'Cancelar edición'; assetForm.append(cancelAssetEdit);
 function resetAssetForm() { assetForm.reset(); delete assetForm.dataset.editId; assetForm.querySelector('button[type="submit"], button:not([type])').textContent = 'Guardar activo'; cancelAssetEdit.classList.add('d-none'); }
@@ -200,10 +221,10 @@ $('#asset-list').addEventListener('click', async (event) => {
   if (!asset) return;
   if (edit) { for (const [key, value] of Object.entries(asset)) { if (assetForm.elements.namedItem(key)) assetForm.elements.namedItem(key).value = value ?? ''; } assetForm.dataset.editId = asset.id; assetForm.querySelector('button[type="submit"], button:not([type])').textContent = 'Actualizar activo'; cancelAssetEdit.classList.remove('d-none'); assetForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (!window.confirm(`¿Eliminar el activo ${asset.codigo}? Esta acción no se puede deshacer.`)) return;
-  try { await api(`api/activos/${asset.id}`, { method: 'DELETE' }); if (assetForm.dataset.editId === asset.id) resetAssetForm(); await loadAssets(); notice('Activo eliminado.'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo eliminar el activo.'), 'danger'); }
+  try { await api(`api/activos/${asset.id}`, { method: 'DELETE' }); if (assetForm.dataset.editId === asset.id) resetAssetForm(); await loadAssets(); notice('Activo eliminado.'); } catch (error) { notice(error.message || 'No se pudo eliminar el activo.', 'danger'); }
 });
-assetForm.addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const id = form.dataset.editId; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const asset = (await api(id ? `api/activos/${id}` : 'api/activos', { method: id ? 'PUT' : 'POST', body: JSON.stringify(formData(form)) })).asset; resetAssetForm(); await loadAssets(); notice(`Activo ${escapeHtml(asset.codigo)} ${id ? 'actualizado' : 'registrado'} correctamente.`); } catch (error) { notice(escapeHtml(error.message || 'No se pudo guardar el activo.'), 'danger'); } finally { button.disabled = false; } });
-$('#open-scanner').addEventListener('click', () => startScanner().catch((error) => { $('#scanner-status').textContent = 'La cámara no pudo iniciarse.'; notice(escapeHtml(error?.message || 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.'), 'danger'); }));
+assetForm.addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const id = form.dataset.editId; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const asset = (await api(id ? `api/activos/${id}` : 'api/activos', { method: id ? 'PUT' : 'POST', body: JSON.stringify(formData(form)) })).asset; resetAssetForm(); await loadAssets(); notice(`Activo ${asset.codigo} ${id ? 'actualizado' : 'registrado'} correctamente.`); } catch (error) { notice(error.message || 'No se pudo guardar el activo.', 'danger'); } finally { button.disabled = false; } });
+$('#open-scanner').addEventListener('click', () => startScanner().catch((error) => { $('#scanner-status').textContent = 'La cámara no pudo iniciarse.'; notice(error?.message || 'No se pudo abrir la cámara. Revisa los permisos del navegador y vuelve a intentarlo.', 'danger'); }));
 const scannerActions = document.createElement('div'); scannerActions.className = 'd-flex flex-wrap align-items-center gap-2 mb-3'; $('#scanner').before(scannerActions);
 const closeScanner = document.createElement('button'); closeScanner.id = 'close-scanner'; closeScanner.type = 'button'; closeScanner.className = 'btn btn-outline-secondary btn-sm d-none'; closeScanner.textContent = 'Cerrar cámara'; scannerActions.append(closeScanner);
 closeScanner.addEventListener('click', async () => { if (state.startingScanner) { $('#scanner-status').textContent = 'Espera a que termine de iniciarse la cámara.'; return; } if (state.scanning) { state.scanning = false; await state.scanner.stop(); } $('#scanner').classList.add('d-none'); closeScanner.classList.add('d-none'); $('#scanner-status').textContent = 'Cámara cerrada.'; });

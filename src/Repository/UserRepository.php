@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HelpDesk\Repository;
 
 use HelpDesk\Infrastructure\MongoConnection;
+use InvalidArgumentException;
 use MongoDB\BSON\ObjectId;
 use MongoDB\Collection;
 
@@ -35,9 +36,28 @@ final class UserRepository
 
     public function create(string $name, string $email, string $password, string $role = 'usuario'): string
     {
+        $name = trim($name);
+        $email = mb_strtolower(trim($email));
+        if (mb_strlen($name) < 3 || mb_strlen($name) > 100
+            || !preg_match("/^[\p{L}\p{M} .'-]+$/u", $name) || !preg_match('/\p{L}/u', $name)) {
+            throw new InvalidArgumentException('El nombre debe contener letras y tener entre 3 y 100 caracteres.');
+        }
+        if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Introduce un correo válido.');
+        }
+        if (mb_strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) {
+            throw new InvalidArgumentException('La contraseña debe tener al menos 8 caracteres y no superar 72 bytes.');
+        }
+        if (!in_array($role, ['usuario', 'tecnico', 'administrador'], true)) {
+            throw new InvalidArgumentException('El rol del usuario no es válido.');
+        }
+        if ($this->findByEmail($email) !== null) {
+            throw new InvalidArgumentException('El correo ya está registrado.');
+        }
+
         $result = $this->collection->insertOne([
-            'nombre' => trim($name),
-            'email' => mb_strtolower(trim($email)),
+            'nombre' => $name,
+            'email' => $email,
             'passwordHash' => password_hash($password, PASSWORD_DEFAULT),
             'rol' => $role,
             'activo' => true,

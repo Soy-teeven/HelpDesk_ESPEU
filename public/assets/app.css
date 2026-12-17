@@ -26,6 +26,27 @@
 body, body *, body *::before, body *::after { border-radius: 0 !important; }
 #alert-box { padding: 1rem 1.25rem 0; }
 #alert-box:empty { display: none; }
+main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-1);
+}
+#auth-view {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+.auth-card { width: min(100%, 27rem); border-top: .35rem solid var(--color-4); }
+.auth-card .card-body { padding: clamp(1.25rem, 5vw, 2rem); }
+.auth-brand { display: grid; justify-items: center; gap: .75rem; margin-bottom: 1.5rem; }
+.auth-brand img { display: block; object-fit: contain; }
+.auth-card .nav-pills { background: var(--color-1); padding: .25rem; gap: .25rem; }
+.auth-card .nav-link { width: 100%; }
+.auth-card .nav-link:not(.active):hover { background: var(--color-2); }
+
 .app-content { min-width: 0; padding: 1.25rem; }
 .app-menu {
   --bs-offcanvas-width: min(86vw, 20rem);

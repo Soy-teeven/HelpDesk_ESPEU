@@ -12,15 +12,10 @@ $name = $argv[1];
 $email = $argv[2];
 $password = $argv[3];
 
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen(trim($name)) < 3 || strlen($password) < 8) {
-    fwrite(STDERR, "Nombre, correo válido y contraseña de mínimo 8 caracteres son obligatorios.\n");
+try {
+    $id = $app['users']->create($name, $email, $password, 'administrador');
+} catch (InvalidArgumentException $exception) {
+    fwrite(STDERR, $exception->getMessage() . PHP_EOL);
     exit(1);
 }
-
-if ($app['users']->findByEmail($email) !== null) {
-    fwrite(STDERR, "El correo ya está registrado.\n");
-    exit(1);
-}
-
-$id = $app['users']->create($name, $email, $password, 'administrador');
 echo "Administrador creado: {$id}\n";

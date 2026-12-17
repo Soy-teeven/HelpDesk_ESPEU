@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HelpDesk\Controller;
 
+use HelpDesk\Http\Request;
 use HelpDesk\Repository\AssetRepository;
 use HelpDesk\Repository\TicketRepository;
 use HelpDesk\Repository\UserRepository;
@@ -27,15 +28,15 @@ final class TicketController
     /** @param array{id: string, nombre: string, email: string, rol: string} $user */
     public function create(array $data, array $user): array
     {
-        $assetCode = strtoupper(trim((string) ($data['activoCodigo'] ?? '')));
+        $assetCode = strtoupper(trim(Request::text($data, 'activoCodigo')));
         $asset = $this->assets->findByCode($assetCode);
         if ($asset === null) {
             throw new InvalidArgumentException('El activo seleccionado no existe.');
         }
 
-        $title = trim((string) ($data['titulo'] ?? ''));
-        $description = trim((string) ($data['descripcion'] ?? ''));
-        $priority = strtolower((string) ($data['prioridad'] ?? 'media'));
+        $title = trim(Request::text($data, 'titulo'));
+        $description = trim(Request::text($data, 'descripcion'));
+        $priority = strtolower(Request::text($data, 'prioridad', 'media'));
         if (mb_strlen($title) < 5 || mb_strlen($title) > 150 || mb_strlen($description) < 10 || mb_strlen($description) > 5000 || !preg_match('/\p{L}/u', $title) || !preg_match('/[\p{L}\p{N}]/u', $description)) {
             throw new InvalidArgumentException('Introduce un título con letras (5 a 150 caracteres) y una descripción válida (10 a 5000 caracteres).');
         }
@@ -94,6 +95,10 @@ final class TicketController
     /** @param array<string, mixed> $data */
     public function update(string $id, array $data): array
     {
+        if (array_intersect_key($data, array_flip(['estado', 'prioridad', 'tecnicoId'])) === []) {
+            throw new InvalidArgumentException('Indica el estado, la prioridad o el técnico a actualizar.');
+        }
+
         $ticket = $this->tickets->findById($id);
         if ($ticket === null) {
             throw new InvalidArgumentException('Ticket no encontrado.');
@@ -106,16 +111,16 @@ final class TicketController
         $oldState = (string) $ticket->estado;
         $newState = $oldState;
         $wasFinished = in_array($oldState, ['resuelto', 'cerrado'], true);
-        if (isset($data['estado'])) {
-            $state = strtolower((string) $data['estado']);
+        if (array_key_exists('estado', $data)) {
+            $state = strtolower(Request::text($data, 'estado'));
             if (!in_array($state, self::STATES, true)) {
                 throw new InvalidArgumentException('El estado no es válido.');
             }
             $newState = $state;
             $changes['estado'] = $state;
         }
-        if (isset($data['prioridad'])) {
-            $priority = strtolower((string) $data['prioridad']);
+        if (array_key_exists('prioridad', $data)) {
+            $priority = strtolower(Request::text($data, 'prioridad'));
             $this->sla->hoursFor($priority);
             if ($wasFinished && $priority !== (string) $ticket->prioridad) {
                 throw new InvalidArgumentException('Para cambiar la prioridad de un ticket finalizado, primero debes reabrirlo.');
@@ -132,7 +137,7 @@ final class TicketController
             $compliant = (float) $now->toDateTime()->format('U.u') <= (float) $dueAt->toDateTime()->format('U.u');
             $changes['resueltoEn'] = $now;
             $changes['slaResolucion'] = ['resultado' => $compliant ? 'cumplido' : 'incumplido', 'prioridad' => $priorityAtResolution, 'venceEn' => $dueAt];
-            $history = ['evento' => 'resolucion', 'fecha' => $now, 'resultado' => $compliant ? 'cumplido' : 'incumplido', 'prioridad' => $priorityAtResolution, 'venceEn' => $dueAt];
+            $history = ['evento' => 'resolucion', 'fecha' => $now] + $changes['slaResolucion'];
         } elseif ($wasFinished && !$isFinished) {
             $history = ['evento' => 'reapertura', 'fecha' => $now];
             $unset = ['resueltoEn', 'cerradoEn', 'slaResolucion'];
@@ -143,8 +148,8 @@ final class TicketController
             $unset[] = 'cerradoEn';
         }
         if (array_key_exists('tecnicoId', $data)) {
-            $tech = $this->users->findById((string) $data['tecnicoId']);
-            if ($tech === null || !in_array($tech->rol, ['administrador', 'tecnico'], true)) {
+            $tech = $this->users->findById(Request::text($data, 'tecnicoId'));
+            if ($tech === null || !($tech->activo ?? false) || !in_array($tech->rol, ['administrador', 'tecnico'], true)) {
                 throw new InvalidArgumentException('El técnico seleccionado no es válido.');
             }
             $changes['tecnico'] = ['id' => (string) $tech->_id, 'nombre' => $tech->nombre, 'email' => $tech->email];
@@ -162,13 +167,14 @@ final class TicketController
         if ($ticket === null || !$this->canAccess($ticket, $user)) {
             throw new InvalidArgumentException('Ticket no encontrado.');
         }
-        if (mb_strlen(trim($body)) < 2 || mb_strlen(trim($body)) > 2000 || !preg_match('/[\p{L}\p{N}]/u', $body)) {
+        $body = trim($body);
+        if (mb_strlen($body) < 2 || mb_strlen($body) > 2000 || !preg_match('/[\p{L}\p{N}]/u', $body)) {
             throw new InvalidArgumentException('El comentario debe contener entre 2 y 2000 caracteres válidos.');
         }
 
         $this->tickets->addComment($id, [
             'autor' => ['id' => $user['id'], 'nombre' => $user['nombre'], 'rol' => $user['rol']],
-            'mensaje' => trim($body),
+            'mensaje' => $body,
             'creadoEn' => new UTCDateTime(),
         ]);
 

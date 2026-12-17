@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HelpDesk\Controller;
 
+use HelpDesk\Http\Request;
 use HelpDesk\Repository\AssetRepository;
 use HelpDesk\Repository\TicketRepository;
 use HelpDesk\Service\QrCodeService;
@@ -96,9 +97,9 @@ final class AssetController
     /** @param array<string, mixed> $data @return array<string, mixed> */
     private function validate(array $data): array
     {
-        $codigo = strtoupper(trim((string) ($data['codigo'] ?? '')));
-        $tipo = trim((string) ($data['tipo'] ?? ''));
-        $nombre = trim((string) ($data['nombre'] ?? ''));
+        $codigo = strtoupper(trim(Request::text($data, 'codigo')));
+        $tipo = trim(Request::text($data, 'tipo'));
+        $nombre = trim(Request::text($data, 'nombre'));
 
         if (!preg_match('/^[A-Z0-9-]{5,60}$/', $codigo)) {
             throw new InvalidArgumentException('El código debe tener 5 a 60 caracteres: mayúsculas, números o guiones.');
@@ -107,27 +108,19 @@ final class AssetController
             throw new InvalidArgumentException('Selecciona un tipo válido y escribe un nombre de equipo que contenga letras.');
         }
 
-        $estado = (string) ($data['estado'] ?? 'operativo');
+        $estado = Request::text($data, 'estado', 'operativo');
         if (!in_array($estado, ['operativo', 'mantenimiento', 'fuera_de_servicio'], true)) {
             throw new InvalidArgumentException('El estado del activo no es válido.');
         }
+        $asset = ['codigo' => $codigo, 'tipo' => $tipo, 'nombre' => $nombre, 'estado' => $estado];
         foreach (['marca' => 100, 'modelo' => 100, 'serie' => 100, 'ubicacion' => 150, 'descripcion' => 2000] as $campo => $maximo) {
-            if (mb_strlen(trim((string) ($data[$campo] ?? ''))) > $maximo) {
+            $value = trim(Request::text($data, $campo));
+            if (mb_strlen($value) > $maximo) {
                 throw new InvalidArgumentException("El campo {$campo} supera el tamaño permitido.");
             }
+            $asset[$campo] = $value;
         }
-
-        return [
-            'codigo' => $codigo,
-            'tipo' => $tipo,
-            'nombre' => $nombre,
-            'marca' => trim((string) ($data['marca'] ?? '')),
-            'modelo' => trim((string) ($data['modelo'] ?? '')),
-            'serie' => trim((string) ($data['serie'] ?? '')),
-            'ubicacion' => trim((string) ($data['ubicacion'] ?? '')),
-            'estado' => $estado,
-            'descripcion' => trim((string) ($data['descripcion'] ?? '')),
-        ];
+        return $asset;
     }
 
     /** @return array<string, mixed> */
