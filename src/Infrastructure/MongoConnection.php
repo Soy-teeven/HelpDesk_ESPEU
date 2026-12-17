@@ -1,5 +1,7 @@
 <?php
 
+// Crea el cliente MongoDB y proporciona acceso a la base configurada en el entorno.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Infrastructure;

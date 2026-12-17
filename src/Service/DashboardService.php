@@ -1,4 +1,5 @@
 <?php
+// Agrupa datos de tickets en MongoDB para alimentar los gráficos del dashboard.
 declare(strict_types=1);
 namespace HelpDesk\Service;
 
@@ -20,7 +21,7 @@ final class DashboardService
             ['$group' => ['_id' => ['id' => '$tecnico.id', 'nombre' => '$tecnico.nombre'], 'total' => ['$sum' => 1]]],
             ['$sort' => ['total' => -1, '_id.nombre' => 1]],
         ])->toArray();
-        // Solo los tickets resueltos cuentan para el cumplimiento histórico.
+        // Agrupa por mes de resolución: usa el resultado guardado o compara fechas en tickets antiguos.
         $sla = $tickets->aggregate([
             ['$match' => ['estado' => ['$in' => ['resuelto', 'cerrado']], 'resueltoEn' => ['$type' => 'date'], 'venceEn' => ['$type' => 'date']]],
             ['$group' => [

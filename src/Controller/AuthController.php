@@ -1,5 +1,7 @@
 <?php
 
+// Coordina el registro y la autenticación; el repositorio valida y guarda los usuarios.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Controller;

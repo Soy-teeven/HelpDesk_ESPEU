@@ -1,5 +1,7 @@
 <?php
 
+// Herramienta de terminal para crear una cuenta administradora en el entorno configurado.
+
 declare(strict_types=1);
 
 if ($argc !== 4) {

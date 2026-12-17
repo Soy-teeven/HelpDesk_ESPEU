@@ -1,3 +1,4 @@
+// Interfaz del navegador: captura acciones, consulta la API y actualiza las vistas según la sesión.
 const state = { user: null, assets: [], tickets: [], scanner: null, scanning: false, startingScanner: false };
 const $ = (selector) => document.querySelector(selector);
 let floatingFieldId = 0;
@@ -17,6 +18,7 @@ const mobileToken = new URLSearchParams(location.search).get('enlace');
 let phonePoll;
 
 async function api(path, options = {}) {
+  // La interfaz envía solicitudes a index.php; la cookie identifica la sesión y la respuesta llega como JSON.
   const response = await fetch(path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }, ...options });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || 'No se pudo completar la operación.');
@@ -273,6 +275,7 @@ $('#create-phone-link').addEventListener('click', async () => {
     const { token, qr } = await api('api/enlace-movil', { method: 'POST' });
     const image = document.createElement('img'); image.src = qr; image.alt = 'Código para conectar el celular'; image.className = 'img-fluid d-block mx-auto'; image.style.maxWidth = '280px';
     result.replaceChildren(image);
+    // La computadora consulta periódicamente hasta recibir el código que escaneó el celular.
     phonePoll = setInterval(async () => { try { const response = await api('api/enlace-movil/resultado', { method: 'POST', body: JSON.stringify({ token }) }); if (response.codigo) { clearInterval(phonePoll); bootstrap.Modal.getInstance($('#phone-modal')).hide(); selectAsset(response.codigo); notice('Código recibido del celular.'); } } catch (error) { clearInterval(phonePoll); result.textContent = error.message; } }, 2000);
   } catch (error) { $('#phone-link-result').textContent = error.message || 'No se pudo crear el enlace.'; }
 });

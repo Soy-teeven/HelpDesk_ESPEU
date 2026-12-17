@@ -1,5 +1,7 @@
 <?php
 
+// Valida y almacena usuarios en MongoDB; las contraseñas se guardan mediante un hash de PHP.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Repository;
@@ -55,6 +57,7 @@ final class UserRepository
             throw new InvalidArgumentException('El correo ya está registrado.');
         }
 
+        // Se guarda un hash; al iniciar sesión password_verify compara la contraseña con ese hash.
         $result = $this->collection->insertOne([
             'nombre' => $name,
             'email' => $email,

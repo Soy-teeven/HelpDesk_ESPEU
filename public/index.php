@@ -1,5 +1,7 @@
 <?php
 
+// Entrada web y API: identifica la ruta, comprueba permisos y delega la operación al controlador o servicio.
+
 declare(strict_types=1);
 
 use HelpDesk\Http\JsonResponse;
@@ -62,6 +64,7 @@ $requireStaff = static function () use ($requireUser): array {
 };
 
 try {
+    // Vinculación: la computadora crea un token temporal; el celular envía el código y la sesión propietaria lo recoge.
     if ($path === '/api/enlace-movil' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $user = $requireUser();
         $localAddress = $_SERVER['SERVER_ADDR'] ?? '';
@@ -82,6 +85,7 @@ try {
         $url = $scheme . '://' . $localAddress . (in_array($port, [80, 443], true) ? '' : ':' . $port) . $basePath . '/?enlace=' . $token;
         $qr = (new \Endroid\QrCode\Writer\PngWriter())->write(new \Endroid\QrCode\QrCode(data: $url, size: 360, margin: 12))->getDataUri();
         $links = $app['database']->database()->selectCollection('enlaces_moviles');
+        // MongoDB limpia enlaces vencidos mediante TTL; solo se almacena el hash, no el token original.
         $links->createIndex(['expiresAt' => 1], ['expireAfterSeconds' => 0]);
         $links->insertOne(['tokenHash' => hash('sha256', $token), 'userId' => $user['id'], 'expiresAt' => new \MongoDB\BSON\UTCDateTime((time() + 300) * 1000), 'codigo' => null]);
         JsonResponse::send(['token' => $token, 'qr' => $qr, 'vigenciaSegundos' => 300], 201);

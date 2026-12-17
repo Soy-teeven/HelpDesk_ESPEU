@@ -1,5 +1,7 @@
 <?php
 
+// Genera y recupera imágenes QR de los códigos de activos.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Service;
