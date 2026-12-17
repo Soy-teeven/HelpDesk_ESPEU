@@ -1,0 +1,118 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
+@page { margin: 22mm 19mm 20mm; } body { font-family: DejaVu Sans, sans-serif; font-size: 10pt; line-height: 1.4; color: #282322; } h1 { font-size: 23pt; color: #563a2f; margin-bottom: 8pt; } h2 { font-size: 15pt; color: #563a2f; border-bottom: 1px solid #d6c3b7; padding-bottom: 5pt; margin-top: 4pt; } h3 { font-size: 11pt; color: #654536; margin-bottom: 3pt; } p { margin: 6pt 0; } pre { background: #f4f0ed; padding: 9pt; font-family: DejaVu Sans Mono, monospace; font-size: 8pt; line-height: 1.35; white-space: pre-wrap; overflow-wrap: break-word; } code { font-family: DejaVu Sans Mono, monospace; font-size: 9pt; } .page { page-break-before: always; } .note { background: #fbf6ee; padding: 9pt; border-left: 3px solid #b98955; } li { margin: 4pt 0; } .small { font-size: 9pt; color: #5b5652; }
+</style></head><body>
+<h1>Guía de defensa del código</h1><p><strong>HelpDesk ESPEU</strong> · Preparada para Edgar Steeven Quishpi Llumiquinga</p><p>Una guía para leer el proyecto, explicar las instrucciones difíciles y responder a cambios prácticos durante la defensa.</p>
+<h3>Cómo usarla</h3><p>Cada sección indica el archivo, qué hace el código y qué revisar cuando se modifica. Las rutas son relativas a <code>C:\xampp\htdocs\ESPE\HelpDesk_ESPEU</code>.</p>
+<p><strong>Recorrido rápido:</strong> navegador → <code>public/index.php</code> → controlador → repositorio → MongoDB. El navegador también ejecuta <code>public/assets/app.js</code>, que solicita datos a la API y actualiza la pantalla.</p>
+<h3>Mapa de archivos</h3><ul><li><code>public/app.html</code>: estructura y textos de la interfaz.</li><li><code>public/assets/app.js</code>: botones, solicitudes y gráficos.</li><li><code>public/index.php</code>: reconoce las rutas y comprueba permisos.</li><li><code>src/Controller</code>: valida y coordina las operaciones.</li><li><code>src/Repository</code>: consulta y modifica colecciones MongoDB.</li><li><code>src/Service</code>: cálculos SLA, PDF, gráficos y QR.</li><li><code>scripts</code>: comandos administrativos y de demostración.</li></ul>
+<p class="note">Los ejemplos de modificación de datos se deben practicar con una cuenta o ticket de prueba. Una actualización directa en MongoDB evita parte de las validaciones de la aplicación.</p>
+
+<div class="page"><h2>1. Sintaxis que aparece en todo el proyecto</h2>
+<pre>$nombre = 'Edgar';
+$horas = ['critica' =&gt; 2, 'alta' =&gt; 4];
+$plazo = $horas['critica'];
+$assets-&gt;byCode($codigo);</pre>
+<p><code>$nombre</code> es una variable de PHP. El signo <code>=</code> asigna un valor a esa variable. Los corchetes forman un arreglo; dentro de él, <code>=&gt;</code> une una clave con su valor. Por eso <code>'critica' =&gt; 2</code> significa que la clave crítica guarda el número 2. No se puede sustituir por <code>=</code>.</p>
+<p><code>$horas['critica']</code> recupera el valor asociado a la clave. En cambio, <code>-&gt;</code> accede a una propiedad o llama un método de un objeto: <code>$assets-&gt;byCode($codigo)</code> llama el método <code>byCode</code> del objeto <code>$assets</code>.</p>
+<p><code>===</code> compara valor y tipo; <code>null</code> representa ausencia de resultado. <code>??</code> toma el valor de la izquierda si existe y no es null; en otro caso usa el de la derecha. <code>!</code> niega una condición y <code>||</code> significa «o».</p>
+<h3>¿De dónde sale byCode?</h3><pre>// public/index.php
+$assets = new AssetController($app['assets'],
+    $app['qrCodes'], $app['tickets']);
+$assets-&gt;byCode($codigo) === null</pre>
+<p><code>new AssetController(...)</code> crea el objeto. <code>byCode</code> es código propio, no una palabra reservada ni una función de MongoDB: está en <code>src/Controller/AssetController.php</code>. El método llama al repositorio para buscar por código y devuelve el activo o null. La comparación detecta que no se encontró.</p>
+<p><strong>Si cambia:</strong> quitar la comprobación podría permitir continuar con un código inexistente. Si cambias el nombre del método debes cambiar también los lugares que lo llaman.</p></div>
+
+<div class="page"><h2>2. Rutas y permisos</h2><p>Archivo: <code>public/index.php</code>.</p><pre>if (preg_match('#^/api/activos/([a-f\d]{24})$#i', $path, $matches)) {
+    if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET',
+        ['PUT', 'PATCH'], true)) {
+        $requireStaff();
+        // Actualizar activo usando $matches[1].
+    }
+}</pre>
+<p><code>preg_match</code> es una función de PHP que compara una cadena con una expresión regular. <code>$path</code> contiene la ruta solicitada. Los símbolos <code>#</code> delimitan el patrón; <code>^</code> y <code>$</code> exigen que coincida toda la ruta. <code>[a-f\d]{24}</code> admite 24 caracteres hexadecimales, usados aquí para el identificador MongoDB; <code>i</code> permite mayúsculas y minúsculas. Los paréntesis capturan el identificador en <code>$matches[1]</code>.</p>
+<p><code>$_SERVER['REQUEST_METHOD']</code> es el método HTTP. <code>?? 'GET'</code> usa GET si falta. <code>in_array(..., ['PUT','PATCH'], true)</code> acepta esos dos métodos con comparación estricta. <code>$requireStaff()</code> ejecuta la función que permite solo técnico o administrador.</p>
+<p><strong>Si cambia:</strong> permitir otro método requiere revisar la ruta y el cliente que la llama. Quitar <code>$requireStaff()</code> eliminaría esa protección para la operación. Cambiar el patrón sin entenderlo puede dejar de reconocer identificadores válidos.</p>
+<h3>Acceso a usuarios</h3><p>Las rutas <code>GET /api/usuarios</code> y <code>PATCH /api/usuarios/{id}</code> usan <code>$requireAdmin()</code>. El registro público crea rol usuario. En el menú Usuarios, un administrador cambia rol o estado; no puede desactivarse ni quitarse su propio rol desde ese panel.</p></div>
+
+<div class="page"><h2>3. SLA: cambiar plazos por prioridad</h2><p>Archivo: <code>src/Service/SlaService.php</code>.</p><pre>private const HOURS_BY_PRIORITY = [
+    'critica' =&gt; 2,
+    'alta' =&gt; 4,
+    'media' =&gt; 12,
+    'baja' =&gt; 24,
+];</pre><p><code>private const</code> declara una constante interna de la clase. Es un arreglo de prioridad y horas. <code>hoursFor($priority)</code> consulta la clave y rechaza prioridades que no existen. <code>dueAt</code> suma las horas a la fecha de creación y devuelve una fecha MongoDB.</p>
+<h3>Ejercicio: cambiar crítica de 2 a 3 horas</h3><ol><li>Cambia <code>'critica' =&gt; 2</code> por <code>'critica' =&gt; 3</code>.</li><li>En <code>public/app.html</code>, busca «Crítica — 2 horas» y actualiza el texto a 3 horas.</li><li>Prueba creando un ticket crítico y compara su creación y vencimiento.</li></ol><p>El cambio afecta los nuevos cálculos; los tickets existentes conservan su campo <code>venceEn</code> guardado. El cálculo del semáforo consulta el plazo actual, así que revisar tickets antiguos es importante para evitar diferencias. No se cambia automáticamente el historial ya registrado.</p>
+<h3>¿De dónde sale el vencimiento?</h3><pre>// src/Controller/TicketController.php
+'venceEn' =&gt; $this-&gt;sla-&gt;dueAt($createdAt, $priority),</pre><p><code>$this</code> representa el controlador actual; <code>sla</code> es su servicio; <code>dueAt</code> recibe la creación y la prioridad. El resultado se guarda como <code>venceEn</code> dentro del ticket.</p></div>
+
+<div class="page"><h2>4. Actualizar tickets: $set y $push</h2><p>Archivo: <code>src/Repository/TicketRepository.php</code>.</p><pre>$operation = ['$set' =&gt; $changes];
+if ($history !== null) {
+    $operation['$push']['historialSla'] = $history;
+}
+return $this-&gt;collection-&gt;updateOne(
+    ['_id' =&gt; new ObjectId($id)], $operation
+)-&gt;getMatchedCount() === 1;</pre><p><code>$changes</code> es un arreglo de campos y valores preparado por el controlador. MongoDB interpreta <code>$set</code> como «establecer estos campos». Si existe un evento de historial, <code>$push</code> añade un elemento al arreglo <code>historialSla</code>. El signo <code>$</code> dentro de comillas simples pertenece al nombre del operador MongoDB; no es una variable PHP.</p><p><code>updateOne</code> busca el documento cuyo <code>_id</code> coincide y aplica la operación; <code>new ObjectId($id)</code> transforma el identificador de texto al tipo de MongoDB. <code>getMatchedCount() === 1</code> confirma que un documento coincidió, aunque no necesariamente cambió.</p>
+<h3>Ejercicio de código: registrar otro dato</h3><p>Si piden guardar un campo adicional, primero decide su significado y valida el dato en <code>TicketController.php</code>; luego inclúyelo en <code>$changes</code>. El repositorio ya aplica ese arreglo mediante <code>$set</code>. También revisa el formulario, la respuesta serializada y los permisos. Para eventos repetidos se debe decidir si corresponde un arreglo e incorporarlos con <code>$push</code>.</p>
+<p><strong>Modificar a mano:</strong> en mongosh puede usarse <code>updateOne</code>, pero cambiar directamente estado o prioridad no ejecuta el cálculo de vencimiento ni el historial del controlador. Para conservar esos datos, usa la API/interfaz o implementa y prueba una actualización controlada. No basta cambiar un solo campo en la base.</p></div>
+
+<div class="page"><h2>5. Gráficos: agregación de MongoDB</h2><p>Archivos: <code>src/Service/DashboardService.php</code> y <code>public/assets/app.js</code>.</p><pre>$states = $tickets-&gt;aggregate([
+    ['$group' =&gt; ['_id' =&gt; '$estado',
+                  'total' =&gt; ['$sum' =&gt; 1]]],
+    ['$sort' =&gt; ['_id' =&gt; 1]],
+])-&gt;toArray();</pre><p>El arreglo exterior contiene etapas ejecutadas en orden por MongoDB, no una pila o cola que el programa vaya vaciando. <code>aggregate</code> ejecuta esas etapas sobre la colección tickets. <code>$group</code> reúne los documentos por el valor del campo <code>estado</code>; <code>_id</code> identifica cada grupo. <code>$sum: 1</code> cuenta un documento por vez y guarda la suma en <code>total</code>. <code>$sort</code> ordena por identificador ascendente; <code>-1</code> sería descendente. <code>toArray()</code> convierte el resultado a un arreglo PHP.</p><p>Ejemplo: si hay dos tickets abiertos y uno cerrado, la respuesta agrupada contiene un grupo abierto con total 2 y otro cerrado con total 1. El controlador entrega los datos como JSON; JavaScript los pasa a Chart.js.</p>
+<h3>Ejercicio: cambiar el tipo de gráfico</h3><p>En <code>app.js</code>, busca <code>new Chart($('#chart-states')</code> y cambia <code>type: 'doughnut'</code> a <code>type: 'bar'</code>. Recarga la página y comprueba etiquetas y datos. Cambiar el color se hace en <code>backgroundColor</code>; cambiar qué se cuenta exige revisar la agregación del servidor.</p>
+<p>En JavaScript, <code>map((x) =&gt; x.total)</code> recorre los resultados y crea otro arreglo con los totales. Esa flecha <code>=&gt;</code> es una función corta de JavaScript y tiene un significado distinto de <code>=&gt;</code> en arreglos PHP.</p></div>
+
+<div class="page"><h2>6. Login, roles y recuperación</h2><p>Archivo: <code>src/Controller/AuthController.php</code>.</p><pre>if ($user === null || !($user-&gt;activo ?? false)
+    || !password_verify($password, (string) $user-&gt;passwordHash)) {
+    throw new InvalidArgumentException('Credenciales inválidas.');
+}</pre><p>Se rechaza el acceso si no existe la cuenta, si está inactiva o si la contraseña no coincide. <code>?? false</code> trata la falta de campo activo como inactivo; <code>!</code> invierte el resultado. <code>password_verify</code> es una función de PHP que compara la contraseña introducida con su hash guardado. La contraseña no se guarda en texto plano.</p><p>El repositorio crea la cuenta con <code>'activo' =&gt; true</code>. La lista de roles permitidos está en <code>src/Repository/UserRepository.php</code>. Al modificar permisos, revisa también los controles de <code>public/index.php</code> y el comportamiento de la interfaz.</p>
+<h3>Recuperación de contraseña</h3><p>El sistema normaliza y verifica dos respuestas, limita intentos y guarda un nuevo hash. Para cuentas que ya tienen respuestas configuradas se usa «Olvidé mi contraseña». La cuenta demo configurada en esta computadora tiene respuestas de demostración; no son apropiadas para producción. En el formulario de configuración se solicitan respuestas diferentes.</p>
+<h3>Ejercicio: desactivar una cuenta</h3><p>Desde el menú Usuarios, un administrador cambia Estado a Inactivo y guarda. En el código, <code>changeAccess</code> establece <code>activo</code> y renueva <code>versionSesion</code>; <code>current()</code> comprueba el estado y la versión en cada solicitud. Una cuenta inactiva no puede iniciar sesión ni continuar usando una sesión válida.</p></div>
+
+<div class="page"><h2>7. Construcción del PDF de cierre</h2><p>Archivo: <code>src/Service/TicketActService.php</code>.</p><pre>$escape = static fn ($value) =&gt; htmlspecialchars(
+    (string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$pdf = new Dompdf();
+$pdf-&gt;loadHtml($html, 'UTF-8');
+$pdf-&gt;setPaper('A4');
+$pdf-&gt;render();
+return $pdf-&gt;output();</pre><p>La función <code>$escape</code> transforma caracteres especiales de texto a entidades HTML antes de insertarlos en la plantilla; ayuda a que lo escrito por usuarios se interprete como texto. El HTML se arma con datos del ticket y un bucle <code>foreach</code> para sus comentarios. El punto <code>.</code> concatena cadenas en PHP; <code>.=</code> añade texto a una cadena existente.</p><p><code>new Dompdf()</code> crea el objeto de la biblioteca Dompdf. <code>-&gt;loadHtml</code> le entrega el HTML y la codificación; <code>-&gt;setPaper</code> configura tamaño; <code>-&gt;render()</code> genera el documento y <code>-&gt;output()</code> devuelve sus bytes. <code>public/index.php</code> envía las cabeceras PDF y el contenido al navegador.</p>
+<h3>Ejercicio: añadir un dato al acta</h3><p>Busca la construcción de <code>$html</code> en <code>TicketActService.php</code> y añade, por ejemplo, un párrafo para un dato ya presente en <code>$ticket</code>, usando <code>$escape($ticket['campo'])</code>. Si el dato no existe, primero hay que incluirlo en la respuesta o estructura del ticket. Cierra un ticket de prueba y descarga el acta para comprobar el resultado.</p><p><strong>Otra modificación:</strong> cambiar <code>setPaper('A4')</code> cambia el tamaño de papel; comprueba saltos y márgenes. Mantén la función de escape al añadir datos introducidos por personas.</p></div>
+
+<div class="page"><h2>8. Crear administradores y Composer</h2><p>Archivo: <code>scripts/create_admin.php</code>. En PowerShell, desde la raíz del proyecto:</p><pre>cd C:\xampp\htdocs\ESPE\HelpDesk_ESPEU
+C:\xampp\php\php.exe scripts/create_admin.php `
+  "Nombre Apellido" nuevo@espeu.edu.ec "ClaveSegura123!"</pre><p><code>$argc</code> cuenta los argumentos, incluyendo el nombre del script. Deben ser cuatro: script, nombre, correo y contraseña. <code>$argv[1]</code>, <code>[2]</code> y <code>[3]</code> extraen los valores. <code>require .../bootstrap.php</code> carga la configuración y servicios; <code>$app['users']-&gt;create(..., 'administrador')</code> llama al repositorio, que valida y crea el usuario con contraseña hasheada.</p><p>Se puede ejecutar más de una vez con correos distintos. Si el correo ya existe se rechaza: no sirve para cambiar una contraseña existente. Evita dejar claves reales en capturas o archivos compartidos.</p>
+<h3>¿Qué hace Composer?</h3><p><code>composer.json</code> declara las bibliotecas y el autocargado de clases; <code>composer.lock</code> fija versiones resueltas y debe conservarse para reproducir la instalación. <code>vendor/</code> contiene archivos instalados y generados por Composer, incluido <code>vendor/autoload.php</code>; no se editan para cambios normales. <code>bootstrap.php</code> carga el autoloader y prepara servicios.</p><p><code>use MongoDB\BSON\Document;</code> importa el nombre de una clase para usarla sin escribir su nombre completo. No crea una base de datos. La biblioteca MongoDB instalada por Composer trabaja junto con la extensión PHP MongoDB y el servidor MongoDB.</p></div>
+
+<div class="page"><h2>9. Exportar y entender los datos semilla</h2><p>Archivo: <code>scripts/export_demo.php</code>.</p><pre>$app = require dirname(__DIR__) . '/bootstrap.php';
+$database = $app['database']-&gt;database();
+$filters = [
+  'usuarios' =&gt; ['semilla' =&gt; true,
+    'email' =&gt; ['$in' =&gt; $demoEmails]],
+  'activos' =&gt; ['semilla' =&gt; true],
+  'tickets' =&gt; ['semilla' =&gt; true],
+];</pre><p><code>__DIR__</code> es la carpeta del script y <code>dirname</code> sube a su carpeta padre. El primer <code>database</code> identifica el servicio guardado en el arreglo <code>$app</code>; <code>-&gt;database()</code> obtiene la base configurada. La flecha llama un método, no es acceso de JavaScript.</p><p>Semilla significa dato preparado para demostrar o probar el sistema. El filtro selecciona documentos marcados <code>semilla: true</code>; <code>$in</code> restringe los correos a las cuentas demo. El bucle consulta cada colección y <code>Document::fromPHP(...)-&gt;toCanonicalExtendedJSON()</code> conserva tipos MongoDB como fechas e identificadores en JSON.</p><pre>C:\xampp\php\php.exe scripts/export_demo.php `
+  storage/exportaciones/otra-carpeta-nueva</pre><p>El script exige una carpeta nueva y no incluye necesariamente todos los documentos reales. <code>$argc !== 2</code> valida que se haya proporcionado exactamente una ruta. Revisa el contenido antes de compartirlo; una cuenta exportada puede incluir hash de contraseña.</p>
+<h3>Si cambian la selección</h3><p>Modificar los filtros cambia qué documentos se exportan. Quitar <code>semilla</code> podría incluir datos reales; no lo hagas sin revisar la entrega. Añadir una colección también exige comprobar cómo se importa y si sus datos son necesarios.</p></div>
+
+<div class="page"><h2>10. MongoDB: consultas útiles en defensa</h2><p>Abre PowerShell y ejecuta la consola instalada en este equipo:</p><pre>&amp; "C:\Users\Edgar\AppData\Local\Programs\mongosh\mongosh.exe" `
+  "mongodb://127.0.0.1:27017"</pre><p>En la consola de MongoDB escribe:</p><pre>show dbs
+use helpdesk_espeu
+show collections
+db.usuarios.find({}, {nombre: 1, email: 1, rol: 1, activo: 1})
+db.tickets.find({estado: "abierto"}).limit(5)
+db.activos.find({codigo: "ACT-LAB01-001"})
+db.tickets.countDocuments({prioridad: "critica"})</pre><p><code>use</code> selecciona la base; confirma el nombre en <code>.env</code> si se cambió. <code>find(filtro, proyección)</code> busca y elige campos; <code>limit</code> reduce resultados. Los comandos anteriores no muestran hashes de usuarios en la proyección.</p>
+<h3>Cambiar rol o estado de un usuario de prueba</h3><pre>db.usuarios.updateOne(
+  {email: "prueba@example.com"},
+  {$set: {rol: "tecnico", activo: true}}
+)</pre><p>La primera parte identifica al usuario; <code>$set</code> cambia solo esos campos. Confirma <code>matchedCount</code> y consulta de nuevo. La aplicación ofrece el panel Usuarios y, a diferencia de este ejemplo directo, renueva la versión de sesión. Un cambio directo no fuerza por sí mismo el cierre de una sesión existente por cambio de rol; al desactivar, la aplicación comprueba <code>activo</code> en cada solicitud.</p><p>Salir: <code>exit</code>. No pegues claves ni hashes en capturas compartidas.</p></div>
+
+<div class="page"><h2>11. Cambiar una contraseña desde comandos</h2><p>Para un usuario con recuperación configurada, utiliza primero «Olvidé mi contraseña». Si en una defensa piden hacerlo por comandos, recuerda: el campo guardado es <code>passwordHash</code>, no la contraseña en texto plano.</p>
+<h3>Paso 1. Generar un hash compatible con PHP</h3><p>En PowerShell, con una clave temporal de ejemplo:</p><pre>C:\xampp\php\php.exe -r "echo password_hash('ClaveTemporal123!', PASSWORD_DEFAULT), PHP_EOL;"</pre><p>Copia el resultado completo. Cada ejecución puede generar un hash diferente para la misma clave; ambos pueden ser válidos porque incorporan una sal aleatoria. Una clave introducida así puede quedar en el historial de la terminal: usa solo una temporal para la demostración.</p>
+<h3>Paso 2. Actualizar la cuenta concreta en mongosh</h3><pre>db.usuarios.updateOne(
+  {email: "prueba@example.com"},
+  {$set: {passwordHash: "PEGA_AQUI_EL_HASH_COMPLETO",
+          versionSesion: "cambiar-por-valor-unico"}}
+)</pre><p>Sustituye el correo, el hash completo y <code>versionSesion</code> por un valor nuevo y único. El cambio de versión invalida sesiones anteriores cuando se consulta la cuenta. Comprueba <code>matchedCount: 1</code> y prueba el acceso con la clave temporal. No escribas una contraseña directamente en <code>passwordHash</code>.</p><p class="note">La modificación directa evita validaciones y controles de la aplicación. Antes de aplicarla identifica la cuenta exacta y usa un valor de versión único; no compartas la clave ni el hash en evidencias.</p>
+<h3>Lista breve para la defensa</h3><ol><li>Ubica el archivo y explica qué recibe y qué devuelve.</li><li>Identifica validación, permisos y datos afectados.</li><li>Realiza el cambio pequeño y revisa la interfaz o API que depende de él.</li><li>Prueba con datos de demostración y explica el resultado.</li></ol>
+</div></body></html>
