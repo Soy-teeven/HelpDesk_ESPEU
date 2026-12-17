@@ -4,6 +4,8 @@
 /storage/*.log
 /storage/qrcodes/
 /storage/exportaciones/
-/informe/*.pdf
+/informe/
 !.gitkeep
-/IA_Proyectos
+/IA_Proyectos/
+.obsidian/
+AI_MEMORY*.md

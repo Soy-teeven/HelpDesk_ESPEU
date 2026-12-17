@@ -5,7 +5,7 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost/ESPE/HelpDesk_ESPEU/public/api" },
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000/api" },
     { "key": "email", "value": "admin.demo@espeu.local" },
     { "key": "password", "value": "" },
     { "key": "activoCodigo", "value": "ACT-LAB01-001" },

@@ -6,24 +6,35 @@ Sistema web de Mesa de Ayuda y gestión de tickets TI con MongoDB, SLA, QR y rep
 
 Antes de realizar cambios, consulta la memoria local de Obsidian del proyecto si tu equipo te la ha compartido.
 
-## Entorno local
+## Probar en local
 
-- PHP 8.5 (XAMPP)
-- MongoDB Community Server local
-- URL MongoDB: `mongodb://127.0.0.1:27017`
+Instala PHP 8.5 con las extensiones MongoDB 2.5 o posterior dentro de la serie 2.x, GD, DOM, iconv y mbstring. Ten Composer en el PATH e inicia MongoDB Community en `127.0.0.1:27017` o configura tu propia conexión en `.env`.
 
-## Instalación
+Desde PowerShell:
 
 ```powershell
-$env:Path = "C:\xampp\php;$env:Path"
+git clone https://github.com/Soy-teeven/HelpDesk_ESPEU.git
+cd HelpDesk_ESPEU
+php -v
+composer check-platform-reqs --lock
 composer install
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+php scripts/seed_demo.php
+php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
-## Crear el primer administrador
+Comprueba que [el endpoint de salud](http://127.0.0.1:8000/api/health) devuelve `"database": true` y abre [Otter helpdesk](http://127.0.0.1:8000/). Ejecuta la semilla en una base de desarrollo vacía. Repetirla reemplaza los registros demo.
+
+| Rol | Correo | Contraseña local |
+| --- | --- | --- |
+| Administrador | `admin.demo@espeu.local` | `Admin123!` |
+| Técnico | `tecnico.demo@espeu.local` | `Tecnico123!` |
+| Usuario final | `usuario.demo@espeu.local` | `Usuario123!` |
+
+Bootstrap se sirve desde el proyecto. Chart.js y html5-qrcode requieren acceso a sus CDN. Para crear un administrador propio sin ejecutar la semilla, usa:
 
 ```powershell
-C:\xampp\php\php.exe scripts/create_admin.php "Tu nombre" correo@ejemplo.com "UnaClaveSegura123!"
+php scripts/create_admin.php "Tu nombre" correo@ejemplo.com "UnaClaveSegura123!"
 ```
 
 ## API disponible
@@ -33,7 +44,7 @@ C:\xampp\php\php.exe scripts/create_admin.php "Tu nombre" correo@ejemplo.com "Un
 - `GET|POST /api/activos`, `PUT|PATCH|DELETE /api/activos/{id}`, `GET /api/activos?codigo=...`.
 - `GET|POST /api/tickets`, `GET|PATCH /api/tickets/{id}`, `POST /api/tickets/{id}/comentarios`.
 
-La colección [HelpDesk ESPEU para Postman](docs/HelpDesk_ESPEU.postman_collection.json) permite probar las consultas principales. Impórtala, define la variable `password`, inicia sesión y completa `ticketId` para consultar un ticket o descargar su acta. No guardes contraseñas reales en la colección compartida.
+La colección [HelpDesk ESPEU para Postman](docs/HelpDesk_ESPEU.postman_collection.json) permite probar las consultas principales. Impórtala, define la variable `password`, ajusta `baseUrl` si usas otro servidor, inicia sesión y completa `ticketId` para consultar un ticket o descargar su acta. No guardes contraseñas reales en la colección compartida.
 
 Los tickets calculan automáticamente el SLA: crítica 2 h, alta 4 h, media 12 h y baja 24 h. El indicador usa verde cuando queda más del 25% del tiempo, amarillo en el último 25% y rojo al vencer.
 
@@ -43,10 +54,9 @@ El plazo se calcula desde la creación del ticket. Al resolverlo o cerrarlo dire
 
 ## Uso del QR con celular
 
-1. Inicia Apache desde XAMPP y asegúrate de que MongoDB esté en ejecución.
-2. En la computadora, abre `http://localhost/ESPE/HelpDesk_ESPEU/public/`, inicia sesión y entra en **Nuevo ticket**.
-3. Pulsa **Escanear con celular** y escanea con el teléfono el QR de conexión mostrado; el enlace es temporal y de un solo uso.
-4. En el celular abre el enlace mediante HTTPS confiable, autoriza la cámara y escanea el QR del equipo. El código se envía al formulario de la computadora.
+1. Configura un servidor HTTPS que sirva el directorio `public/`, sea accesible desde el teléfono en la misma Wi-Fi y use un certificado que el navegador móvil acepte. El comando de arranque local en `127.0.0.1` solo permite acceder desde la propia computadora.
+2. En el teléfono, abre la dirección HTTPS, inicia sesión y ve a **Nuevo ticket → Escanear QR**. Escanea el QR de un equipo para preseleccionarlo y guarda la incidencia desde el teléfono.
+3. Si prefieres recibir el código en el escritorio, abre la aplicación por HTTPS en la computadora y pulsa **Escanear con celular**. Escanea primero el QR temporal de conexión con el teléfono y, cuando se abra el lector, escanea el QR del equipo.
 
 El QR contiene solamente el código único del activo; el sistema lo consulta y preselecciona antes de crear la incidencia.
 
@@ -57,7 +67,7 @@ La cámara en vivo requiere un contexto seguro. El QR de conexión adopta el pro
 Ejecuta el siguiente comando para cargar datos de demostración. Al repetirlo borra y vuelve a crear los documentos marcados como semilla y sus QR: **se perderán los cambios o comentarios hechos en esos registros demo**. No lo ejecutes de nuevo si necesitas conservarlos; respáldalos antes.
 
 ```powershell
-C:\xampp\php\php.exe scripts/seed_demo.php
+php scripts/seed_demo.php
 ```
 
 Se crean 3 usuarios, 10 activos con QR y 15 tickets con comentarios y distintos estados/SLA. Cuenta de demostración administrativa: `admin.demo@espeu.local` / `Admin123!`.
@@ -69,7 +79,7 @@ Se crean 3 usuarios, 10 activos con QR y 15 tickets con comentarios y distintos 
 Para preparar los archivos JSON de MongoDB requeridos por la entrega, elige una carpeta que **todavía no exista** y ejecuta:
 
 ```powershell
-C:\xampp\php\php.exe scripts/export_demo.php storage/exportaciones/entrega-demo
+php scripts/export_demo.php storage/exportaciones/entrega-demo
 ```
 
 Se exportan únicamente documentos marcados como semilla a tres archivos en formato MongoDB Extended JSON, conservando identificadores y fechas. Los documentos semilla pueden haberse modificado durante las pruebas: **revisa su contenido antes de compartirlos**. Los archivos se ignoran en Git para evitar publicar datos por accidente. La exportación no modifica la base de datos.
