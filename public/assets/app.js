@@ -44,14 +44,30 @@ function ticketIndicators(ticket) { return `<div class="ticket-indicators">${pri
 
 function showApp() {
   $('#auth-view').classList.add('d-none'); $('#app-view').classList.remove('d-none');
-  $('#nav-user').textContent = `${state.user.nombre} · ${state.user.rol}`;
+  const userBadge = $('#nav-user');
+  userBadge.textContent = state.user.nombre.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toLocaleUpperCase('es');
+  userBadge.title = state.user.nombre;
+  userBadge.setAttribute('aria-label', state.user.nombre);
   document.querySelectorAll('.staff-only').forEach((element) => element.classList.toggle('d-none', !staff()));
-  selectView('tickets'); loadAssets();
+  const admin = state.user.rol === 'administrador';
+  $('.admin-only').classList.toggle('d-none', !admin);
+  $('#admin-role').classList.toggle('d-none', !admin);
+  selectView(admin ? 'overview' : 'tickets');
+  loadAssets();
 }
-function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; state.assets = []; state.tickets = []; historyRequest++; assetHistory.hidden = true; assetHistory.replaceChildren(); resetAssetForm(); $('#ticket-form').reset(); $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
-function selectView(view) { document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view)); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); if (view === 'dashboard') loadDashboard(); }
+function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; $('#overview-content').hidden = true; $('#overview-recent').replaceChildren(); $('#overview-status').textContent = ''; state.assets = []; state.tickets = []; historyRequest++; assetHistory.hidden = true; assetHistory.replaceChildren(); resetAssetForm(); $('#ticket-form').reset(); $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
+function selectView(view) {
+  if (view === 'overview' && state.user?.rol !== 'administrador') return;
+  document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => {
+  const active = tab.dataset.view === view;
+  tab.classList.toggle('active', active);
+  if (active) tab.setAttribute('aria-current', 'page');
+  else tab.removeAttribute('aria-current');
+}); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); if (view === 'dashboard') loadDashboard(); if (view === 'overview') loadOverview(); }
 
 const dashboardCharts = [];
+const palette = getComputedStyle(document.documentElement);
+const alertColor = (name) => palette.getPropertyValue(`--signal-${name}`).trim() + '80';
 async function loadDashboard() {
   try {
     if (typeof Chart === 'undefined') throw new Error('No se pudo cargar Chart.js. Comprueba la conexión a internet.');
@@ -59,9 +75,9 @@ async function loadDashboard() {
     dashboardCharts.splice(0).forEach((chart) => chart.destroy());
     $('#dashboard-error').textContent = data.sla.length ? '' : 'No hay tickets con fecha de resolución para calcular el SLA histórico.';
     const options = { responsive: true, maintainAspectRatio: false };
-    dashboardCharts.push(new Chart($('#chart-states'), { type: 'doughnut', data: { labels: data.estados.map((x) => x.estado.replace('_', ' ')), datasets: [{ data: data.estados.map((x) => x.total), backgroundColor: ['#0d6efd', '#ffc107', '#198754', '#6c757d'] }] }, options }));
-    dashboardCharts.push(new Chart($('#chart-techs'), { type: 'bar', data: { labels: data.tecnicos.map((x) => x.nombre), datasets: [{ label: 'Tickets asignados', data: data.tecnicos.map((x) => x.total), backgroundColor: '#0d6efd' }] }, options: { ...options, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
-    dashboardCharts.push(new Chart($('#chart-sla'), { type: 'bar', data: { labels: data.sla.map((x) => x.periodo), datasets: [{ label: 'Cumplidos (%)', data: data.sla.map((x) => x.porcentajeCumplido), backgroundColor: '#198754' }, { label: 'Incumplidos (%)', data: data.sla.map((x) => x.porcentajeIncumplido), backgroundColor: '#dc3545' }] }, options: { ...options, scales: { y: { beginAtZero: true, max: 100 } } } }));
+    dashboardCharts.push(new Chart($('#chart-states'), { type: 'doughnut', data: { labels: data.estados.map((x) => x.estado.replace('_', ' ')), datasets: [{ data: data.estados.map((x) => x.total), backgroundColor: ['blue', 'yellow', 'green', 'red'].map(alertColor) }] }, options }));
+    dashboardCharts.push(new Chart($('#chart-techs'), { type: 'bar', data: { labels: data.tecnicos.map((x) => x.nombre), datasets: [{ label: 'Tickets asignados', data: data.tecnicos.map((x) => x.total), backgroundColor: alertColor('blue') }] }, options: { ...options, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
+    dashboardCharts.push(new Chart($('#chart-sla'), { type: 'bar', data: { labels: data.sla.map((x) => x.periodo), datasets: [{ label: 'Cumplidos (%)', data: data.sla.map((x) => x.porcentajeCumplido), backgroundColor: alertColor('green') }, { label: 'Incumplidos (%)', data: data.sla.map((x) => x.porcentajeIncumplido), backgroundColor: alertColor('red') }] }, options: { ...options, scales: { y: { beginAtZero: true, max: 100 } } } }));
   } catch (error) { $('#dashboard-error').textContent = error.message || 'No se pudieron cargar los indicadores.'; }
 }
 
@@ -69,7 +85,7 @@ async function loadAssets() {
   if (!state.user) return;
   const data = await api('api/activos'); state.assets = data.assets;
   $('#ticket-asset').innerHTML = `<option value="">Selecciona un activo</option>${state.assets.map((asset) => `<option value="${escapeHtml(asset.codigo)}">${escapeHtml(asset.codigo)} — ${escapeHtml(asset.nombre)}</option>`).join('')}`;
-  $('#asset-list').innerHTML = state.assets.length ? state.assets.map((asset) => `<div class="col-sm-6"><div class="border rounded p-2 h-100"><div class="fw-semibold">${escapeHtml(asset.codigo)}</div><div>${escapeHtml(asset.nombre)}</div><small class="text-secondary">${escapeHtml(asset.tipo)} · ${escapeHtml(asset.ubicacion)}</small>${asset.qr ? `<img class="asset-qr d-block mt-2" alt="QR de ${escapeHtml(asset.codigo)}" src="${asset.qr}">` : ''}<div class="d-flex gap-2 mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-edit-asset="${escapeHtml(asset.id)}">Editar</button><button type="button" class="btn btn-sm btn-outline-danger" data-delete-asset="${escapeHtml(asset.id)}">Eliminar</button></div></div></div>`).join('') : '<p class="text-secondary">No hay activos registrados.</p>';
+  $('#asset-list').innerHTML = state.assets.length ? state.assets.map((asset) => `<div class="col-sm-6"><div class="border p-2 h-100"><div class="fw-semibold">${escapeHtml(asset.codigo)}</div><div>${escapeHtml(asset.nombre)}</div><small class="text-secondary">${escapeHtml(asset.tipo)} · ${escapeHtml(asset.ubicacion)}</small>${asset.qr ? `<img class="asset-qr d-block mt-2" alt="QR de ${escapeHtml(asset.codigo)}" src="${asset.qr}">` : ''}<div class="d-flex gap-2 mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-edit-asset="${escapeHtml(asset.id)}">Editar</button><button type="button" class="btn btn-sm btn-outline-danger" data-delete-asset="${escapeHtml(asset.id)}">Eliminar</button></div></div></div>`).join('') : '<p class="text-secondary">No hay activos registrados.</p>';
 }
 async function loadTickets() {
   if (!state.user) return;
@@ -77,6 +93,30 @@ async function loadTickets() {
   state.tickets = data.tickets;
   renderTickets();
 }
+async function loadOverview() {
+  const user = state.user;
+  if (user?.rol !== 'administrador') return;
+  const status = $('#overview-status');
+  const content = $('#overview-content');
+  status.textContent = 'Cargando resumen…';
+  content.hidden = true;
+  try {
+    const { tickets } = await api('api/tickets');
+    if (state.user !== user) return;
+    const active = tickets.filter((ticket) => !['resuelto', 'cerrado'].includes(ticket.estado));
+    $('#overview-active').textContent = active.length;
+    $('#overview-unassigned').textContent = active.filter((ticket) => !ticket.tecnico).length;
+    $('#overview-overdue').textContent = active.filter((ticket) => ticket.sla.semaforo === 'rojo').length;
+    $('#overview-finished').textContent = tickets.length - active.length;
+    const recent = tickets.toSorted((a, b) => Date.parse(b.creadoEn) - Date.parse(a.creadoEn)).slice(0, 5);
+    $('#overview-recent').innerHTML = recent.length ? recent.map(ticketRow).join('') : '<p class="mb-0">Aún no hay tickets.</p>';
+    status.textContent = '';
+    content.hidden = false;
+  } catch (error) {
+    if (state.user === user) status.textContent = error.message;
+  }
+}
+
 function renderTickets() {
   const priority = $('#filter-priority').value, status = $('#filter-state').value, sla = $('#filter-sla').value;
   const visible = state.tickets.filter((ticket) => {
@@ -86,20 +126,23 @@ function renderTickets() {
       && (!sla || (!finished && ticket.sla.semaforo === sla));
   });
   $('#ticket-count').textContent = `Mostrando ${visible.length} de ${state.tickets.length} tickets`;
-  $('#ticket-list').innerHTML = visible.length ? visible.map((ticket) => `<button type="button" class="list-group-item list-group-item-action ticket-card priority-line-${escapeHtml(ticket.prioridad)}" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="ticket-meta small text-secondary"><span>${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</span>${priorityIndicator(ticket)}</div></div>${slaIndicator(ticket)}</div></button>`).join('') : `<p class="text-secondary mb-0">${state.tickets.length ? 'No hay tickets que coincidan con los filtros.' : 'No hay tickets para mostrar.'}</p>`;
+  $('#ticket-list').innerHTML = visible.length ? visible.map(ticketRow).join('') : `<p class="text-secondary mb-0">${state.tickets.length ? 'No hay tickets que coincidan con los filtros.' : 'No hay tickets para mostrar.'}</p>`;
+}
+function ticketRow(ticket) {
+  return `<button type="button" class="list-group-item list-group-item-action ticket-card priority-line-${escapeHtml(ticket.prioridad)}" data-ticket-id="${ticket.id}"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><strong>${escapeHtml(ticket.codigo)}</strong> · ${escapeHtml(ticket.titulo)}<div class="ticket-meta small text-secondary"><span>${escapeHtml(ticket.activo.codigo)} · ${escapeHtml(ticket.estado.replace('_', ' '))}</span>${priorityIndicator(ticket)}</div></div>${slaIndicator(ticket)}</div></button>`;
 }
 async function openTicket(id) {
   const ticket = (await api(`api/tickets/${id}`)).ticket;
   const technicians = staff() ? (await api('api/usuarios/tecnicos')).users : [];
   const detail = $('#ticket-detail');
-  detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border rounded p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
+  detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
   const oldBadge = detail.querySelector(':scope > div:first-child > .badge'); if (oldBadge) oldBadge.outerHTML = ticketIndicators(ticket);
   addFloatingLabels(detail);
   $('#ticket-modal')._modal ??= new bootstrap.Modal('#ticket-modal'); $('#ticket-modal')._modal.show();
   if (ticket.estado === 'cerrado') { const link = document.createElement('a'); link.className = 'btn btn-outline-secondary btn-sm mb-3'; link.href = `api/tickets/${ticket.id}/acta`; link.textContent = 'Descargar acta de cierre PDF'; detail.prepend(link); }
 }
 function selectAsset(code) { const asset = state.assets.find((item) => item.codigo === code); if (!asset) { notice(`No se encontró el activo ${escapeHtml(code)}.`, 'warning'); return; } $('#ticket-asset').value = code; $('#ticket-asset').dispatchEvent(new Event('change')); $('#scanner-status').textContent = `Activo seleccionado: ${asset.codigo} — ${asset.nombre}`; selectView('new-ticket'); }
-const assetHistory = document.createElement('div'); assetHistory.className = 'border rounded p-2 mb-3'; assetHistory.hidden = true; $('#ticket-asset').closest('.input-group').after(assetHistory);
+const assetHistory = document.createElement('div'); assetHistory.className = 'border p-2 mb-3'; assetHistory.hidden = true; $('#ticket-asset').closest('.input-group').after(assetHistory);
 let historyRequest = 0;
 $('#ticket-asset').addEventListener('change', async () => {
   const code = $('#ticket-asset').value; const request = ++historyRequest;
@@ -129,14 +172,23 @@ async function startScanner() {
 
 $('#login-form').addEventListener('submit', async (event) => { event.preventDefault(); try { state.user = (await api('api/auth/login', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).user; showApp(); notice('Sesión iniciada.'); } catch (error) { notice(error.message, 'danger'); } });
 $('#register-form').addEventListener('submit', async (event) => { event.preventDefault(); try { state.user = (await api('api/auth/register', { method: 'POST', body: JSON.stringify(formData(event.currentTarget)) })).user; showApp(); notice('Cuenta creada correctamente.'); } catch (error) { notice(error.message, 'danger'); } });
-$('#logout-button').addEventListener('click', async () => { await api('api/auth/logout', { method: 'POST' }); state.user = null; showAuth(); });
+$('#logout-button').addEventListener('click', async () => { await api('api/auth/logout', { method: 'POST' }); bootstrap.Offcanvas.getInstance($('#app-menu'))?.hide(); state.user = null; showAuth(); });
 $('#reload-tickets').addEventListener('click', loadTickets);
 $('#ticket-filters').addEventListener('change', renderTickets);
 $('#clear-ticket-filters').addEventListener('click', () => { $('#ticket-filters').reset(); renderTickets(); });
 $('#reload-dashboard').addEventListener('click', loadDashboard);
-$('#ticket-list').addEventListener('click', (event) => { const ticket = event.target.closest('[data-ticket-id]'); if (ticket) openTicket(ticket.dataset.ticketId).catch((error) => notice(error.message, 'danger')); });
+$('#reload-overview').addEventListener('click', loadOverview);
+for (const list of document.querySelectorAll('#ticket-list, #overview-recent')) {
+  list.addEventListener('click', (event) => {
+    const ticket = event.target.closest('[data-ticket-id]');
+    if (ticket) openTicket(ticket.dataset.ticketId).catch((error) => notice(error.message, 'danger'));
+  });
+}
 $('#ticket-detail').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.target; try { const data = formData(form); if (form.id === 'comment-form') { await api(`api/tickets/${data.id}/comentarios`, { method: 'POST', body: JSON.stringify({ mensaje: data.mensaje }) }); } else { if (!data.tecnicoId) delete data.tecnicoId; await api(`api/tickets/${data.id}`, { method: 'PATCH', body: JSON.stringify(data) }); } await loadTickets(); await openTicket(data.id); notice('Ticket actualizado.'); } catch (error) { notice(error.message, 'danger'); } });
-$('#app-tabs').addEventListener('click', (event) => { if (event.target.dataset.view) selectView(event.target.dataset.view); });
+$('#app-tabs').addEventListener('click', (event) => { const button = event.target.closest('[data-view]');
+  if (!button) return;
+  selectView(button.dataset.view);
+  bootstrap.Offcanvas.getInstance($('#app-menu'))?.hide(); });
 $('#ticket-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button[type="submit"], button:not([type])'); button.disabled = true; try { const ticket = (await api('api/tickets', { method: 'POST', body: JSON.stringify(formData(form)) })).ticket; form.reset(); notice(`Ticket ${ticket.codigo} creado.`); selectView('tickets'); } catch (error) { notice(escapeHtml(error.message || 'No se pudo crear el ticket.'), 'danger'); } finally { button.disabled = false; } });
 const assetForm = $('#asset-form');
 const cancelAssetEdit = document.createElement('button'); cancelAssetEdit.type = 'button'; cancelAssetEdit.className = 'btn btn-outline-secondary ms-2 d-none'; cancelAssetEdit.textContent = 'Cancelar edición'; assetForm.append(cancelAssetEdit);
