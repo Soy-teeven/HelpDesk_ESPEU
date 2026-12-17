@@ -17,7 +17,7 @@ use MongoDB\BSON\UTCDateTime;
 final class TicketController
 {
     /** @var list<string> */
-    private const STATES = ['abierto', 'en_proceso', 'resuelto', 'cerrado'];
+    private const STATES = ['abierto', 'en_proceso', 'resuelto', 'cerrado', 'cancelado'];
 
     public function __construct(
         private readonly TicketRepository $tickets,
@@ -122,10 +122,13 @@ final class TicketController
             $newState = $state;
             $changes['estado'] = $state;
         }
+        if (($wasFinished && $newState === 'cancelado') || ($oldState === 'cancelado' && in_array($newState, ['resuelto', 'cerrado'], true))) {
+            throw new InvalidArgumentException('Primero debes reabrir el ticket para realizar ese cambio de estado.');
+        }
         if (array_key_exists('prioridad', $data)) {
             $priority = strtolower(Request::text($data, 'prioridad'));
             $this->sla->hoursFor($priority);
-            if ($wasFinished && $priority !== (string) $ticket->prioridad) {
+            if (($wasFinished || $oldState === 'cancelado') && $priority !== (string) $ticket->prioridad) {
                 throw new InvalidArgumentException('Para cambiar la prioridad de un ticket finalizado, primero debes reabrirlo.');
             }
             if ($priority !== (string) $ticket->prioridad) {
@@ -145,6 +148,10 @@ final class TicketController
         } elseif ($wasFinished && !$isFinished) {
             $history = ['evento' => 'reapertura', 'fecha' => $now];
             $unset = ['resueltoEn', 'cerradoEn', 'slaResolucion'];
+        } elseif ($newState === 'cancelado' && $oldState !== 'cancelado') {
+            $history = ['evento' => 'cancelacion', 'fecha' => $now];
+        } elseif ($oldState === 'cancelado' && $newState !== 'cancelado') {
+            $history = ['evento' => 'reapertura', 'fecha' => $now];
         }
         if ($newState === 'cerrado' && $oldState !== 'cerrado') {
             $changes['cerradoEn'] = $now;
@@ -225,6 +232,12 @@ final class TicketController
             ];
         }
 
+        $sla = $this->sla->status($ticket->venceEn, $ticket->prioridad);
+        if ($ticket->estado === 'cancelado') {
+            $sla['semaforo'] = null;
+            $sla['minutosRestantes'] = null;
+        }
+
         return [
             'id' => (string) $ticket->_id,
             'codigo' => $ticket->codigo,
@@ -238,7 +251,7 @@ final class TicketController
             'comentarios' => $comments,
             'creadoEn' => $this->date($ticket->creadoEn),
             'actualizadoEn' => $this->date($ticket->actualizadoEn),
-            'sla' => $this->sla->status($ticket->venceEn, $ticket->prioridad) + [
+            'sla' => $sla + [
                 'resultado' => $this->resolutionResult($ticket),
             ],
         ];

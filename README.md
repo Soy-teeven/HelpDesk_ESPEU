@@ -64,6 +64,8 @@ Al seleccionar o escanear un activo en «Nuevo ticket» se muestra su historial:
 
 El plazo se calcula desde la creación del ticket. Al resolverlo o cerrarlo directamente se guarda si cumplió el plazo y la prioridad vigente; cerrar un ticket ya resuelto conserva ese resultado. Al reabrirlo se mantiene el historial y el plazo vuelve a calcularse desde la creación original. Para cambiar la prioridad de un ticket finalizado es necesario reabrirlo primero. Los tickets antiguos sin fecha de resolución se muestran sin resultado histórico.
 
+Los tickets creados por error pueden marcarse como cancelados por el personal. Conservan sus comentarios e historial, aparecen en el filtro de cancelados y no cuentan como resueltos para el SLA. Para resolver un ticket cancelado o cancelar uno resuelto, primero hay que reabrirlo.
+
 ## Uso del QR con celular
 
 1. Configura un servidor HTTPS que sirva el directorio `public/`, sea accesible desde el teléfono en la misma Wi-Fi y use un certificado que el navegador móvil acepte. El comando de arranque local en `127.0.0.1` solo permite acceder desde la propia computadora.
