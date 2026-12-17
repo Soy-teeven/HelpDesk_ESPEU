@@ -58,21 +58,50 @@ function showApp() {
   userBadge.setAttribute('aria-label', state.user.nombre);
   document.querySelectorAll('.staff-only').forEach((element) => element.classList.toggle('d-none', !staff()));
   const admin = state.user.rol === 'administrador';
-  $('.admin-only').classList.toggle('d-none', !admin);
+  document.querySelectorAll('.admin-only').forEach((element) => element.classList.toggle('d-none', !admin));
   $('#admin-role').classList.toggle('d-none', !admin);
   selectView(admin ? 'overview' : 'tickets');
   loadAssets();
 }
 function showAuth() {
+  $('#users-list').replaceChildren();
   bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#login-pane"]')).show(); $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; $('#overview-content').hidden = true; $('#overview-recent').replaceChildren(); $('#overview-status').textContent = ''; state.assets = []; state.tickets = []; historyRequest++; assetHistory.hidden = true; assetHistory.replaceChildren(); resetAssetForm(); $('#ticket-form').reset(); $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
 function selectView(view) {
-  if (view === 'overview' && state.user?.rol !== 'administrador') return;
+  if (['overview', 'users'].includes(view) && state.user?.rol !== 'administrador') return;
   document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => {
   const active = tab.dataset.view === view;
   tab.classList.toggle('active', active);
   if (active) tab.setAttribute('aria-current', 'page');
   else tab.removeAttribute('aria-current');
-}); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); if (view === 'dashboard') loadDashboard(); if (view === 'overview') loadOverview(); }
+}); if (view === 'tickets') loadTickets(); if (view === 'assets') loadAssets(); if (view === 'dashboard') loadDashboard(); if (view === 'overview') loadOverview(); if (view === 'users') loadUsers(); }
+
+async function loadUsers() {
+  if (state.user?.rol !== 'administrador') return;
+  try {
+    const { users } = await api('api/usuarios');
+    $('#users-list').innerHTML = users.map((user) => {
+      const own = user.id === state.user.id;
+      return `<div class="col-md-6 col-xl-4"><form class="border rounded p-3 h-100 user-access-form" data-user-id="${escapeHtml(user.id)}">
+        <div class="fw-semibold">${escapeHtml(user.nombre)}</div><div class="text-secondary small mb-3">${escapeHtml(user.email)}</div>
+        <label class="form-label">Rol<select class="form-select mt-1" name="rol" ${own ? 'disabled' : ''}>${['usuario', 'tecnico', 'administrador'].map((role) => `<option value="${role}" ${user.rol === role ? 'selected' : ''}>${{ usuario: 'Usuario', tecnico: 'Técnico', administrador: 'Administrador' }[role]}</option>`).join('')}</select></label>
+        <label class="form-label d-block">Estado<select class="form-select mt-1" name="activo" ${own ? 'disabled' : ''}><option value="true" ${user.activo ? 'selected' : ''}>Activo</option><option value="false" ${!user.activo ? 'selected' : ''}>Inactivo</option></select></label>
+        ${own ? '<small class="text-secondary">Tu cuenta actual</small>' : '<button class="btn btn-sm btn-primary" type="submit">Guardar cambios</button>'}</form></div>`;
+    }).join('') || '<p class="text-secondary">No hay usuarios registrados.</p>';
+  } catch (error) { $('#users-list').textContent = error.message || 'No se pudieron cargar los usuarios.'; }
+}
+$('#reload-users').addEventListener('click', loadUsers);
+$('#users-list').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    await api(`api/usuarios/${form.dataset.userId}`, { method: 'PATCH', body: JSON.stringify({ rol: form.elements.rol.value, activo: form.elements.activo.value === 'true' }) });
+    notice('Acceso del usuario actualizado.');
+    await loadUsers();
+  } catch (error) { notice(error.message || 'No se pudo actualizar el usuario.', 'danger'); }
+  finally { button.disabled = false; }
+});
 
 const dashboardCharts = [];
 const palette = getComputedStyle(document.documentElement);

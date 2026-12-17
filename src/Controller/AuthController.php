@@ -121,6 +121,27 @@ final class AuthController
         return array_map(self::serialize(...), $this->users->staff());
     }
 
+    public function listUsers(): array
+    {
+        return array_map(static fn ($user) => self::serialize($user) + ['activo' => (bool) ($user->activo ?? false)], $this->users->all());
+    }
+
+    public function changeAccess(string $id, array $data, string $actorId): void
+    {
+        $id = strtolower($id);
+        $role = Request::text($data, 'rol');
+        $active = $data['activo'] ?? null;
+        if (!in_array($role, ['usuario', 'tecnico', 'administrador'], true) || !is_bool($active)) {
+            throw new InvalidArgumentException('Selecciona un rol y un estado válidos.');
+        }
+        if ($id === $actorId && ($role !== 'administrador' || !$active)) {
+            throw new InvalidArgumentException('No puedes desactivar tu cuenta ni quitarte el rol de administrador.');
+        }
+        if ($this->users->findById($id) === null || !$this->users->changeAccess($id, $role, $active)) {
+            throw new InvalidArgumentException('Usuario no encontrado.');
+        }
+    }
+
     private static function serialize(object $user): array
     {
         return [

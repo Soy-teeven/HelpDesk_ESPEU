@@ -62,6 +62,13 @@ $requireStaff = static function () use ($requireUser): array {
     }
     return $user;
 };
+$requireAdmin = static function () use ($requireUser): array {
+    $user = $requireUser();
+    if ($user['rol'] !== 'administrador') {
+        JsonResponse::send(['error' => 'Solo un administrador puede gestionar usuarios.'], 403);
+    }
+    return $user;
+};
 
 try {
     // Vinculación: la computadora crea un token temporal; el celular envía el código y la sesión propietaria lo recoge.
@@ -159,6 +166,15 @@ try {
         JsonResponse::send(['message' => 'Sesión cerrada.']);
     }
 
+    if ($path === '/api/usuarios' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        $requireAdmin();
+        JsonResponse::send(['users' => $auth->listUsers()]);
+    }
+    if (preg_match('#^/api/usuarios/([a-f\d]{24})$#i', $path, $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'PATCH') {
+        $admin = $requireAdmin();
+        $auth->changeAccess($matches[1], Request::json(), $admin['id']);
+        JsonResponse::send(['message' => 'Acceso actualizado.']);
+    }
     if ($path === '/api/usuarios/tecnicos' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         $requireStaff();
         JsonResponse::send(['users' => $auth->staff()]);

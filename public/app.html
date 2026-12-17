@@ -47,6 +47,7 @@
               <button type="button" class="nav-link" data-view="new-ticket">Nuevo ticket</button>
               <button type="button" class="nav-link staff-only d-none" data-view="assets">Activos</button>
               <button type="button" class="nav-link staff-only d-none" data-view="dashboard">Dashboard</button>
+              <button type="button" class="nav-link admin-only d-none" data-view="users">Usuarios</button>
             </nav>
             <aside class="account-sidebar" aria-label="Cuenta">
               <span id="nav-user" class="account-initials" role="img"></span>
@@ -85,6 +86,13 @@
               </div>
             </div>
           </section>
+      <section data-panel="users" class="d-none">
+        <div class="card shadow-sm"><div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Gestión de usuarios</h2><button type="button" id="reload-users" class="btn btn-sm btn-outline-primary">Actualizar</button></div>
+          <p class="text-secondary">Asigna roles y controla el acceso de las cuentas registradas.</p>
+          <div id="users-list" class="row g-3"></div>
+        </div></div>
+      </section>
       <section data-panel="dashboard" class="dashboard-panel d-none">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h2 class="h5 mb-0">Indicadores de soporte</h2>

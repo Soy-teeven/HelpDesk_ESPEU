@@ -135,4 +135,17 @@ final class UserRepository
             'rol' => ['$in' => ['administrador', 'tecnico']],
         ], ['sort' => ['nombre' => 1]])->toArray();
     }
+
+    public function all(): array
+    {
+        return $this->collection->find([], ['sort' => ['nombre' => 1]])->toArray();
+    }
+
+    public function changeAccess(string $id, string $role, bool $active): bool
+    {
+        return $this->collection->updateOne(
+            ['_id' => new ObjectId($id)],
+            ['$set' => ['rol' => $role, 'activo' => $active, 'versionSesion' => bin2hex(random_bytes(16))]],
+        )->getMatchedCount() === 1;
+    }
 }
