@@ -24,6 +24,8 @@ final class AuthController
         $email = Request::text($data, 'email');
         $password = Request::text($data, 'password');
 
+        $this->checkPasswordConfirmation($data, $password);
+
         $id = $this->users->create($name, $email, $password, recovery: $this->recoveryHashes($data));
         SessionAuth::login($id);
 
@@ -76,6 +78,7 @@ final class AuthController
     {
         $email = trim(Request::text($data, 'email'));
         $password = Request::text($data, 'password');
+        $this->checkPasswordConfirmation($data, $password);
         UserRepository::validatePassword($password);
         [$first, $second] = $this->recoveryAnswers($data);
 
@@ -100,6 +103,14 @@ final class AuthController
             'respuesta1Hash' => password_hash($first, PASSWORD_DEFAULT),
             'respuesta2Hash' => password_hash($second, PASSWORD_DEFAULT),
         ];
+    }
+
+    private function checkPasswordConfirmation(array $data, string $password): void
+    {
+        // La interfaz envía la confirmación; las integraciones antiguas pueden omitirla.
+        if (array_key_exists('confirmarPassword', $data) && Request::text($data, 'confirmarPassword') !== $password) {
+            throw new InvalidArgumentException('Las contraseñas no coinciden.');
+        }
     }
 
     private function recoveryAnswers(array $data): array

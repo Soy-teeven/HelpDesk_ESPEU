@@ -201,4 +201,10 @@ body { min-height: 100vh; }
 .floating-field label { position: absolute; top: 1.5rem; left: .7rem; max-width: calc(100% - 1.4rem); padding: 0 .3rem; color: #000; background: var(--bs-body-bg, #fff); transform: translateY(-50%); transition: top .16s ease, font-size .16s ease, color .16s ease; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .floating-field .form-control:focus + label,
 .floating-field .form-control:not(:placeholder-shown) + label { top: 0; font-size: .75rem; color: #000; }
+.password-field { position: relative; }
+.password-field .form-control { padding-right: 3rem; }
+.password-field.floating-field label { max-width: calc(100% - 4rem); }
+.password-toggle { position: absolute; top: 50%; right: .55rem; transform: translateY(-50%); border: 0; background: transparent; color: #65544a; padding: .35rem; border-radius: .25rem; line-height: 0; }
+.password-toggle:hover, .password-toggle:focus-visible { background: #eee5df; outline: 2px solid #806252; }
+.password-toggle svg { width: 1.2rem; height: 1.2rem; }
 @media (prefers-reduced-motion: reduce) { .floating-field label { transition: none; } }

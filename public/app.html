@@ -22,7 +22,8 @@
         <ul class="nav nav-pills nav-fill mb-4"><li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#login-pane">Ingresar</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#register-pane">Registrarme</button></li></ul>
         <div class="tab-content">
           <div id="login-pane" class="tab-pane fade show active"><form id="login-form"><h2 class="h5 mb-3">Acceder al sistema</h2><input class="form-control mb-2" type="email" name="email" placeholder="Correo" required maxlength="254"><input class="form-control mb-3" type="password" name="password" placeholder="Contraseña" required><button class="btn btn-primary w-100">Ingresar</button><button type="button" class="btn btn-link w-100 mt-2" data-bs-toggle="modal" data-bs-target="#recover-modal">Olvidé mi contraseña</button></form></div>
-          <div id="register-pane" class="tab-pane fade"><form id="register-form"><h2 class="h5 mb-3">Crear cuenta</h2><input class="form-control mb-2" name="nombre" placeholder="Nombre completo" required minlength="3" maxlength="100"><input class="form-control mb-2" type="email" name="email" placeholder="Correo" required maxlength="254"><input class="form-control mb-3" type="password" name="password" placeholder="Contraseña (mínimo 8 caracteres)" required minlength="8">
+          <div id="register-pane" class="tab-pane fade"><form id="register-form"><h2 class="h5 mb-3">Crear cuenta</h2><input class="form-control mb-2" name="nombre" placeholder="Nombre completo" required minlength="3" maxlength="100"><input class="form-control mb-2" type="email" name="email" placeholder="Correo" required maxlength="254"><input class="form-control mb-3" type="password" name="password" placeholder="Contraseña (mínimo 8 caracteres)" required minlength="8" autocomplete="new-password">
+        <input class="form-control mb-3" type="password" name="confirmarPassword" placeholder="Confirmar contraseña" required minlength="8" autocomplete="new-password">
         <label class="form-label" for="register-answer-1">¿Cómo se llama tu mascota?</label>
         <input class="form-control mb-3" id="register-answer-1" name="respuesta1" required minlength="2" maxlength="72" autocomplete="off">
         <label class="form-label" for="register-answer-2">¿Cuál es tu fruta favorita?</label>
@@ -154,6 +155,8 @@
         <input class="form-control mb-3" id="recover-answer-2" name="respuesta2" required minlength="2" maxlength="72" autocomplete="off">
         <label class="form-label" for="recover-password">Nueva contraseña</label>
         <input class="form-control mb-3" id="recover-password" name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password">
+        <label class="form-label" for="recover-password-confirm">Confirmar nueva contraseña</label>
+        <input class="form-control mb-3" id="recover-password-confirm" name="confirmarPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password">
         <button class="btn btn-primary" type="submit">Cambiar contraseña</button>
       </form>
     </div></div>

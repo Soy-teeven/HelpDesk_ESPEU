@@ -388,6 +388,46 @@ $('#qr-photo').addEventListener('change', async (event) => {
 });
 
 addFloatingLabels(document);
+// El navegador compara los dos campos antes de enviar el formulario; el servidor vuelve a comprobarlos.
+for (const selector of ['#register-form', '#recover-modal-form']) {
+  const form = $(selector);
+  const password = form.elements.password;
+  const confirmation = form.elements.confirmarPassword;
+  const check = () => confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? 'Las contraseñas no coinciden.' : '');
+  password.addEventListener('input', check);
+  confirmation.addEventListener('input', check);
+  form.addEventListener('reset', () => confirmation.setCustomValidity(''));
+}
+
+// Mostrar u ocultar afecta únicamente a la pantalla, no cambia la contraseña enviada.
+document.querySelectorAll('input[type="password"]').forEach((field) => {
+  let container = field.closest('.floating-field');
+  if (!container) {
+    container = document.createElement('div');
+    container.className = 'password-field';
+    field.before(container);
+    container.append(field);
+  }
+  container.classList.add('password-field');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'password-toggle';
+  button.setAttribute('aria-label', 'Mostrar contraseña');
+  button.setAttribute('aria-pressed', 'false');
+  button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  button.addEventListener('click', () => {
+    const show = field.type === 'password';
+    field.type = show ? 'text' : 'password';
+    button.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    button.setAttribute('aria-pressed', String(show));
+  });
+  field.form?.addEventListener('reset', () => {
+    field.type = 'password';
+    button.setAttribute('aria-label', 'Mostrar contraseña');
+    button.setAttribute('aria-pressed', 'false');
+  });
+  container.append(button);
+});
 for (const [selector, text] of [['#asset-form select[name="tipo"]', 'Tipo de equipo'], ['#asset-form select[name="estado"]', 'Estado del equipo'], ['#ticket-form select[name="prioridad"]', 'Prioridad']]) {
   const field = $(selector); const label = document.createElement('label');
   field.id ||= `floating-field-${++floatingFieldId}`; label.htmlFor = field.id; label.className = 'form-label small mt-1'; label.textContent = text; field.before(label);
