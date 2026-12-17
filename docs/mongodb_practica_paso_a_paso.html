@@ -1,0 +1,29 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><style>@page{margin:20mm}body{font-family:DejaVu Sans,sans-serif;font-size:10pt;line-height:1.45;color:#282322}h1{font-size:22pt;color:#563a2f}h2{font-size:15pt;color:#563a2f;border-bottom:1px solid #d6c3b7;padding-bottom:5pt}h3{font-size:11pt;color:#654536}pre{background:#f4f0ed;padding:9pt;font-family:DejaVu Sans Mono,monospace;font-size:8.5pt;white-space:pre-wrap;overflow-wrap:break-word}code{font-family:DejaVu Sans Mono,monospace;font-size:9pt}.page{page-break-before:always}.box{background:#fbf4e9;border-left:3px solid #b98955;padding:9pt}li{margin:5pt 0}</style></head><body>
+<h1>MongoDB paso a paso</h1><p><strong>Prácticas para la defensa · HelpDesk ESPEU</strong></p><p>Empieza consultando datos. Después usa una colección de práctica para insertar y modificar sin alterar los tickets ni los usuarios de la aplicación.</p><h3>1. Abrir la consola</h3><p>Abre PowerShell y ejecuta:</p><pre>&amp; "C:\Users\Edgar\AppData\Local\Programs\mongosh\mongosh.exe" `
+  "mongodb://127.0.0.1:27017"</pre><p>Si no conecta, verifica que el servicio MongoDB esté iniciado. Los siguientes comandos se escriben <strong>dentro de mongosh</strong>, no en PowerShell.</p><pre>show dbs
+use helpdesk_espeu
+show collections</pre><p><code>use</code> selecciona la base. Comprueba <code>MONGODB_DATABASE</code> en el archivo local <code>.env</code> si el nombre se cambió. <code>show collections</code> muestra las colecciones.</p><p class="box">MongoDB Compass es una interfaz gráfica; mongosh es una consola. Ambos pueden consultar la misma base local si usan la misma conexión.</p>
+<div class="page"><h2>2. Consultar sin modificar datos</h2><p>Escribe cada línea por separado en mongosh:</p><pre>db.usuarios.find({}, {nombre: 1, email: 1, rol: 1, activo: 1})
+db.usuarios.find({rol: "tecnico"}, {nombre: 1, email: 1, rol: 1})
+db.activos.findOne({codigo: "ACT-LAB01-001"})
+db.tickets.find({estado: "abierto"}).limit(5)
+db.tickets.countDocuments({prioridad: "critica"})</pre><p><code>find</code> busca varios documentos; <code>findOne</code> devuelve uno. El primer objeto es el filtro y el segundo, si se incluye, elige qué campos mostrar. <code>{}</code> significa que no se aplica filtro. <code>limit(5)</code> limita los resultados y <code>countDocuments</code> cuenta coincidencias.</p><p>Ejemplo: <code>{rol: "tecnico"}</code> busca documentos cuyo campo <code>rol</code> sea <code>tecnico</code>. No utilices acento en el valor si el dato guardado no lo lleva.</p><h3>Consultar un campo anidado</h3><pre>db.tickets.find({"activo.codigo": "ACT-LAB01-001"}).limit(5)</pre><p>La clave entre comillas usa un punto porque <code>codigo</code> está dentro del objeto <code>activo</code> del ticket.</p><p class="box">La proyección de usuarios muestra solo los campos pedidos y el identificador; evita exponer hashes o respuestas de seguridad en capturas.</p></div>
+<div class="page"><h2>3. Insertar y modificar un dato de práctica</h2><p>Usaremos <code>practicas_defensa</code>, una colección distinta de las que usa la aplicación.</p><pre>db.practicas_defensa.insertOne({
+  codigo: "PRACTICA-EDGAR-01",
+  nombre: "Equipo de prueba",
+  estado: "operativo"
+})</pre><p>Si la operación funciona verás <code>acknowledged: true</code> y un <code>insertedId</code>. Verifica:</p><pre>db.practicas_defensa.find({codigo: "PRACTICA-EDGAR-01"})</pre><p>Para cambiar el estado del documento:</p><pre>db.practicas_defensa.updateOne(
+  {codigo: "PRACTICA-EDGAR-01"},
+  {$set: {estado: "mantenimiento"}}
+)</pre><p>El primer objeto indica cuál buscar; <code>$set</code> indica qué campo cambiar. <code>matchedCount: 1</code> significa que encontró uno; <code>modifiedCount</code> indica si el valor cambió. Vuelve a ejecutar la consulta para verlo.</p><h3>Agregar un campo</h3><pre>db.practicas_defensa.updateOne(
+  {codigo: "PRACTICA-EDGAR-01"},
+  {$set: {ubicacion: "Laboratorio"}}
+)</pre><p>Si el campo aún no existe, <code>$set</code> lo añade. En esta práctica no se crea un QR ni se aplican validaciones del sistema, porque no se está usando la API.</p></div>
+<div class="page"><h2>4. Modificar una cuenta existente</h2><p>Para una demostración que sí modifique una cuenta de la aplicación, usa una cuenta creada para pruebas e identifica su correo con exactitud. Primero consúltala:</p><pre>db.usuarios.findOne(
+  {email: "prueba.defensa@example.test"},
+  {nombre: 1, email: 1, rol: 1, activo: 1}
+)</pre><p>Si devuelve <code>null</code>, no existe esa cuenta: usa el correo correcto de una cuenta de prueba que hayas creado. Para cambiar su nombre:</p><pre>db.usuarios.updateOne(
+  {email: "prueba.defensa@example.test"},
+  {$set: {nombre: "Nombre de Prueba"}}
+)</pre><p>Consulta de nuevo para comprobar el cambio. El panel de administrador permite cambiar rol y estado sin editar MongoDB directamente. Un cambio directo no pasa por las validaciones de la aplicación ni actualiza automáticamente los nombres copiados en tickets anteriores.</p><h3>Ejercicio sugerido</h3><ol><li>Consultar los técnicos.</li><li>Contar tickets críticos.</li><li>Insertar un documento en <code>practicas_defensa</code>.</li><li>Modificar su estado y volver a consultarlo.</li><li>Explicar la diferencia entre <code>findOne</code> y <code>updateOne</code>.</li></ol><p>Para salir de mongosh escribe <code>exit</code>. La colección de práctica queda guardada hasta que decidas eliminarla o borrar el documento.</p><p class="box">No ejecutes de nuevo <code>scripts/seed_demo.php</code> sobre la base actual para practicar: reemplaza los documentos marcados como semilla.</p></div>
+</body></html>
