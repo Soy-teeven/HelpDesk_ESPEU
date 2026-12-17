@@ -47,7 +47,7 @@ main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
 .auth-card .nav-link { width: 100%; }
 .auth-card .nav-link:not(.active):hover { background: var(--color-2); }
 
-.app-content { min-width: 0; padding: 1.25rem; }
+.app-content { --content-padding: 1.25rem; min-width: 0; padding: var(--content-padding); }
 .app-menu {
   --bs-offcanvas-width: min(86vw, 20rem);
   background-color: var(--color-5) !important;
@@ -78,6 +78,38 @@ main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
   .app-menu-header { display: none; }
   .app-menu .app-sidebar { min-height: 100%; }
   main:has(#app-view:not(.d-none)) #alert-box { margin-right: var(--sidebar-width); }
+}
+
+.dashboard-panel { display: flex; flex-direction: column; gap: .75rem; }
+#dashboard-error:empty { display: none; }
+.dashboard-grid, .new-ticket-grid { display: grid; gap: 1rem; }
+.dashboard-grid > .card, .new-ticket-grid > .card {
+  --bs-card-bg: #fff;
+  --bs-card-border-color: #000;
+  min-width: 0;
+}
+.chart-frame { position: relative; flex: 1; min-height: 12rem; }
+.chart-frame canvas { position: absolute; inset: 0; }
+
+@media (min-width: 992px) {
+  .dashboard-panel, .new-ticket-grid {
+    min-height: calc(100vh - 2 * var(--content-padding));
+    min-height: calc(100dvh - 2 * var(--content-padding));
+  }
+  main:has(#app-view:not(.d-none) :is(.dashboard-panel, [data-panel="new-ticket"]):not(.d-none)) #alert-box {
+    position: fixed;
+    inset: auto calc(var(--sidebar-width) + var(--bs-gutter-x, 1.25rem)) 0 auto;
+    width: min(28rem, calc(100% - var(--sidebar-width)));
+    margin-right: 0;
+    z-index: 1040;
+  }
+  .new-ticket-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .dashboard-grid {
+    flex: 1;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: repeat(2, minmax(min-content, 1fr));
+  }
+  .dashboard-chart-sla { grid-area: 1 / 2 / span 2; }
 }
 
 .overview-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
