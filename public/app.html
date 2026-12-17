@@ -114,6 +114,14 @@
             <p class="small mb-2">Se compara la fecha de resolución con el plazo. Los tickets sin fecha de resolución no se incluyen.</p>
             <div class="chart-frame"><canvas id="chart-sla"></canvas></div>
           </article>
+          <article class="card card-body dashboard-chart dashboard-chart-technician">
+            <h3 class="h6">Detalle por técnico</h3>
+            <label class="form-label small" for="dashboard-technician">Selecciona un técnico</label>
+            <select id="dashboard-technician" class="form-select mb-2"><option value="">Selecciona un técnico</option></select>
+            <p class="small text-secondary">Tickets asignados actualmente: atendidos (resueltos o cerrados), pendientes (abiertos o en proceso) y cancelados.</p>
+            <p id="dashboard-technician-message" class="small" role="status">Selecciona un técnico para ver sus tickets.</p>
+            <div class="chart-frame"><canvas id="chart-technician-detail" aria-label="Tickets del técnico seleccionado" role="img"></canvas></div>
+          </article>
         </div>
       </section>
 

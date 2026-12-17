@@ -66,6 +66,10 @@ function showApp() {
 }
 function showAuth() {
   $('#users-list').replaceChildren();
+  if (technicianChart) { technicianChart.destroy(); technicianChart = null; }
+  technicianDetail = [];
+  $('#dashboard-technician').replaceChildren(new Option('Selecciona un técnico', ''));
+  $('#dashboard-technician-message').textContent = 'Selecciona un técnico para ver sus tickets.';
   bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#login-pane"]')).show(); $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; $('#overview-content').hidden = true; $('#overview-recent').replaceChildren(); $('#overview-status').textContent = ''; state.assets = []; state.tickets = []; historyRequest++; assetHistory.hidden = true; assetHistory.replaceChildren(); resetAssetForm(); $('#ticket-form').reset(); $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
 function selectView(view) {
   if (['overview', 'users'].includes(view) && state.user?.rol !== 'administrador') return;
@@ -136,13 +140,46 @@ $('#users-list').addEventListener('submit', async (event) => {
 });
 
 const dashboardCharts = [];
+let technicianDetail = [];
+let technicianChart = null;
 const palette = getComputedStyle(document.documentElement);
 const alertColor = (name) => palette.getPropertyValue(`--signal-${name}`).trim();
+function showTechnicianChart() {
+  const id = $('#dashboard-technician').value;
+  if (technicianChart) { technicianChart.destroy(); technicianChart = null; }
+  $('#dashboard-technician-message').textContent = id ? '' : 'Selecciona un técnico para ver sus tickets.';
+  if (!id) return;
+  const totals = { atendidos: 0, pendientes: 0, cancelados: 0 };
+  technicianDetail.filter((item) => item.id === id).forEach((item) => {
+    if (['resuelto', 'cerrado'].includes(item.estado)) totals.atendidos += item.total;
+    else if (['abierto', 'en_proceso'].includes(item.estado)) totals.pendientes += item.total;
+    else if (item.estado === 'cancelado') totals.cancelados += item.total;
+  });
+  technicianChart = new Chart($('#chart-technician-detail'), {
+    type: 'bar',
+    data: { labels: ['Atendidos', 'Pendientes', 'Cancelados'], datasets: [{ label: 'Tickets', data: [totals.atendidos, totals.pendientes, totals.cancelados], backgroundColor: [alertColor('green'), alertColor('yellow'), '#777'] }] },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+  });
+  if (!totals.atendidos && !totals.pendientes && !totals.cancelados) $('#dashboard-technician-message').textContent = 'Este técnico no tiene tickets asignados.';
+}
+$('#dashboard-technician').addEventListener('change', showTechnicianChart);
 async function loadDashboard() {
   try {
+    const user = state.user;
     if (typeof Chart === 'undefined') throw new Error('No se pudo cargar Chart.js. Comprueba la conexión a internet.');
-    const data = await api('api/dashboard');
+    const [data, staffData] = await Promise.all([api('api/dashboard'), api('api/usuarios/tecnicos')]);
+    if (state.user !== user) return;
     dashboardCharts.splice(0).forEach((chart) => chart.destroy());
+    if (technicianChart) { technicianChart.destroy(); technicianChart = null; }
+    technicianDetail = data.tecnicosDetalle;
+    const select = $('#dashboard-technician');
+    const selected = select.value;
+    const staffById = new Map(staffData.users.map((user) => [user.id, user.nombre]));
+    technicianDetail.forEach((user) => { if (!staffById.has(user.id)) staffById.set(user.id, user.nombre); });
+    select.replaceChildren(new Option('Selecciona un técnico', ''));
+    [...staffById.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es')).forEach(([id, name]) => select.add(new Option(name, id)));
+    select.value = staffById.has(selected) ? selected : '';
+    showTechnicianChart();
     $('#dashboard-error').textContent = data.sla.length ? '' : 'No hay tickets con fecha de resolución para calcular el SLA histórico.';
     const options = { responsive: true, maintainAspectRatio: false };
     dashboardCharts.push(new Chart($('#chart-states'), { type: 'doughnut', data: { labels: data.estados.map((x) => x.estado.replace('_', ' ')), datasets: [{ data: data.estados.map((x) => x.total), backgroundColor: [...['blue', 'yellow', 'green', 'red'].map(alertColor), '#777'] }] }, options }));

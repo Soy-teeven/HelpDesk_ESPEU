@@ -60,6 +60,8 @@ La colección [HelpDesk ESPEU para Postman](docs/HelpDesk_ESPEU.postman_collecti
 
 Los tickets calculan automáticamente el SLA: crítica 2 h, alta 4 h, media 12 h y baja 24 h. El indicador usa verde cuando queda más del 25% del tiempo, amarillo en el último 25% y rojo al vencer.
 
+En el dashboard, «Detalle por técnico» permite elegir un integrante del personal y ver sus tickets actualmente asignados: atendidos (resueltos o cerrados), pendientes (abiertos o en proceso) y cancelados. Si un ticket cambia de técnico, se cuenta para su asignación actual; el sistema no reconstruye quién lo atendió antes de una reasignación.
+
 Al seleccionar o escanear un activo en «Nuevo ticket» se muestra su historial: el personal ve todos los tickets del equipo y el usuario final solo los suyos. Desde «Activos» el personal puede crear, editar o eliminar equipos; para conservar la trazabilidad, un activo con tickets asociados no se puede eliminar ni cambiar de código.
 
 El plazo se calcula desde la creación del ticket. Al resolverlo o cerrarlo directamente se guarda si cumplió el plazo y la prioridad vigente; cerrar un ticket ya resuelto conserva ese resultado. Al reabrirlo se mantiene el historial y el plazo vuelve a calcularse desde la creación original. Para cambiar la prioridad de un ticket finalizado es necesario reabrirlo primero. Los tickets antiguos sin fecha de resolución se muestran sin resultado histórico.
