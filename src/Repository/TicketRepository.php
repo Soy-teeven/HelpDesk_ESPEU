@@ -48,6 +48,15 @@ final class TicketRepository
         return $this->collection->countDocuments(['activo.codigo' => $code], ['limit' => 1]) > 0;
     }
 
+    public function hasForUser(string $id): bool
+    {
+        return $this->collection->countDocuments(['$or' => [
+            ['reportero.id' => $id],
+            ['tecnico.id' => $id],
+            ['comentarios.autor.id' => $id],
+        ]], ['limit' => 1]) > 0;
+    }
+
     public function create(array $ticket): string
     {
         return (string) $this->collection->insertOne($ticket)->getInsertedId();

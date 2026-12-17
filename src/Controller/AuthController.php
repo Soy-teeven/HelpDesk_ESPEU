@@ -8,6 +8,7 @@ namespace HelpDesk\Controller;
 
 use HelpDesk\Http\Request;
 use HelpDesk\Repository\UserRepository;
+use HelpDesk\Repository\TicketRepository;
 use HelpDesk\Security\SessionAuth;
 use InvalidArgumentException;
 
@@ -149,6 +150,29 @@ final class AuthController
             throw new InvalidArgumentException('No puedes desactivar tu cuenta ni quitarte el rol de administrador.');
         }
         if ($this->users->findById($id) === null || !$this->users->changeAccess($id, $role, $active)) {
+            throw new InvalidArgumentException('Usuario no encontrado.');
+        }
+    }
+
+    public function deleteUser(string $id, string $actorId, string $password, TicketRepository $tickets): void
+    {
+        $id = strtolower($id);
+        $admin = $this->users->findById($actorId);
+        if ($admin === null || !($admin->activo ?? false) || $admin->rol !== 'administrador'
+            || !password_verify($password, (string) $admin->passwordHash)) {
+            throw new InvalidArgumentException('La contraseña del administrador es incorrecta.');
+        }
+        if ($id === $actorId) {
+            throw new InvalidArgumentException('No puedes eliminar tu propia cuenta.');
+        }
+        if ($this->users->findById($id) === null) {
+            throw new InvalidArgumentException('Usuario no encontrado.');
+        }
+        // Mantiene íntegros el reportero, técnico y autores que aparecen en los tickets.
+        if ($tickets->hasForUser($id)) {
+            throw new InvalidArgumentException('Este usuario tiene tickets o comentarios asociados. Puedes desactivar la cuenta para conservar el historial.');
+        }
+        if (!$this->users->delete($id)) {
             throw new InvalidArgumentException('Usuario no encontrado.');
         }
     }

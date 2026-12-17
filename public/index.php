@@ -175,6 +175,11 @@ try {
         $auth->changeAccess($matches[1], Request::json(), $admin['id']);
         JsonResponse::send(['message' => 'Acceso actualizado.']);
     }
+    if (preg_match('#^/api/usuarios/([a-f\d]{24})$#i', $path, $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'DELETE') {
+        $admin = $requireAdmin();
+        $auth->deleteUser($matches[1], $admin['id'], Request::text(Request::json(), 'password'), $app['tickets']);
+        JsonResponse::send(['message' => 'Usuario eliminado.']);
+    }
     if ($path === '/api/usuarios/tecnicos' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         $requireStaff();
         JsonResponse::send(['users' => $auth->staff()]);

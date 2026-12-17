@@ -148,4 +148,9 @@ final class UserRepository
             ['$set' => ['rol' => $role, 'activo' => $active, 'versionSesion' => bin2hex(random_bytes(16))]],
         )->getMatchedCount() === 1;
     }
+
+    public function delete(string $id): bool
+    {
+        return $this->collection->deleteOne(['_id' => new ObjectId($id)])->getDeletedCount() === 1;
+    }
 }

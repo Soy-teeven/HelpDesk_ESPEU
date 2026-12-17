@@ -85,11 +85,42 @@ async function loadUsers() {
         <div class="fw-semibold">${escapeHtml(user.nombre)}</div><div class="text-secondary small mb-3">${escapeHtml(user.email)}</div>
         <label class="form-label">Rol<select class="form-select mt-1" name="rol" ${own ? 'disabled' : ''}>${['usuario', 'tecnico', 'administrador'].map((role) => `<option value="${role}" ${user.rol === role ? 'selected' : ''}>${{ usuario: 'Usuario', tecnico: 'Técnico', administrador: 'Administrador' }[role]}</option>`).join('')}</select></label>
         <label class="form-label d-block">Estado<select class="form-select mt-1" name="activo" ${own ? 'disabled' : ''}><option value="true" ${user.activo ? 'selected' : ''}>Activo</option><option value="false" ${!user.activo ? 'selected' : ''}>Inactivo</option></select></label>
-        ${own ? '<small class="text-secondary">Tu cuenta actual</small>' : '<button class="btn btn-sm btn-primary" type="submit">Guardar cambios</button>'}</form></div>`;
+        ${own ? '<small class="text-secondary">Tu cuenta actual</small>' : '<div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-primary" type="submit">Guardar cambios</button><button class="btn btn-sm btn-outline-danger" type="button" data-delete-user>Eliminar</button></div>'}</form></div>`;
     }).join('') || '<p class="text-secondary">No hay usuarios registrados.</p>';
   } catch (error) { $('#users-list').textContent = error.message || 'No se pudieron cargar los usuarios.'; }
 }
 $('#reload-users').addEventListener('click', loadUsers);
+const deleteUserModal = $('#delete-user-modal');
+const deleteUserForm = $('#delete-user-form');
+let deleteUserId = null;
+$('#users-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-delete-user]');
+  if (!button) return;
+  const card = button.closest('.user-access-form');
+  deleteUserId = card.dataset.userId;
+  $('#delete-user-name').textContent = card.querySelector('.fw-semibold').textContent;
+  $('#delete-user-error').textContent = '';
+  bootstrap.Modal.getOrCreateInstance(deleteUserModal).show();
+});
+deleteUserModal.addEventListener('hidden.bs.modal', () => {
+  deleteUserForm.reset();
+  deleteUserId = null;
+  $('#delete-user-error').textContent = '';
+});
+deleteUserForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!deleteUserId) return;
+  const button = deleteUserForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  $('#delete-user-error').textContent = '';
+  try {
+    await api(`api/usuarios/${deleteUserId}`, { method: 'DELETE', body: JSON.stringify({ password: deleteUserForm.elements.password.value }) });
+    bootstrap.Modal.getInstance(deleteUserModal)?.hide();
+    await loadUsers();
+    notice('Usuario eliminado.');
+  } catch (error) { $('#delete-user-error').textContent = error.message || 'No se pudo eliminar el usuario.'; }
+  finally { button.disabled = false; }
+});
 $('#users-list').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;

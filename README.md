@@ -52,6 +52,7 @@ Abre `docs/bruno/` como colección en Bruno o ejecuta `bru run` desde esa carpet
 - `GET /api/health`: comprueba la conexión con MongoDB.
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
 - `POST /api/auth/configurar-recuperacion` con sesión y `POST /api/auth/recuperar` para restablecer la contraseña.
+- `GET /api/usuarios`, `PATCH /api/usuarios/{id}` y `DELETE /api/usuarios/{id}`: gestión exclusiva de administradores. Para eliminar, envía `{"password":"contraseña del administrador"}`; la cuenta actual y las cuentas con tickets o comentarios asociados no se pueden eliminar. Se pueden desactivar para conservar el historial.
 - `GET|POST /api/activos`, `PUT|PATCH|DELETE /api/activos/{id}`, `GET /api/activos?codigo=...`.
 - `GET|POST /api/tickets`, `GET|PATCH /api/tickets/{id}`, `POST /api/tickets/{id}/comentarios`.
 

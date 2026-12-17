@@ -126,6 +126,18 @@
       </div>
     </section>
   </main>
+  <div class="modal fade" id="delete-user-modal" tabindex="-1" aria-labelledby="delete-user-title" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title h5" id="delete-user-title">Eliminar usuario</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <form id="delete-user-form"><div class="modal-body">
+        <p>Vas a eliminar la cuenta de <strong id="delete-user-name"></strong>. Esta acción no se puede deshacer.</p>
+        <p class="small text-secondary">Si tiene tickets o comentarios asociados, puedes desactivarla para conservar el historial.</p>
+        <label class="form-label" for="delete-user-password">Tu contraseña de administrador</label>
+        <input class="form-control mb-3" id="delete-user-password" name="password" type="password" required autocomplete="current-password">
+        <p id="delete-user-error" class="text-danger mb-0" role="alert"></p>
+      </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-danger">Eliminar usuario</button></div></form>
+    </div></div>
+  </div>
   <div class="modal fade" id="phone-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5">Escanear con celular</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><p>Conecta ambos dispositivos a la misma red y escanea este código con la cámara del celular. El enlace vence en 5 minutos.</p><div id="phone-link-result" class="mt-3" role="status"></div><button id="create-phone-link" class="btn btn-outline-primary mt-2">Generar otro código</button></div></div></div></div>
   <div class="modal fade" id="ticket-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5">Detalle del ticket</h2><button class="btn-close" data-bs-dismiss="modal"></button></div><div id="ticket-detail" class="modal-body"></div></div></div></div>
   <div class="modal fade" id="recovery-settings" tabindex="-1" aria-labelledby="recovery-settings-title" aria-hidden="true">
