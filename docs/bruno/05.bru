@@ -1,0 +1,15 @@
+meta {
+  name: Dashboard restringido
+  type: http
+  seq: 5
+}
+
+get {
+  url: http://127.0.0.1:8000/api/dashboard
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 403", () => expect(res.getStatus()).to.equal(403));
+}

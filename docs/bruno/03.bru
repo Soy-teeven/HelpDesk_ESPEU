@@ -1,0 +1,29 @@
+meta {
+  name: Registrar cuenta temporal
+  type: http
+  seq: 3
+}
+
+post {
+  url: http://127.0.0.1:8000/api/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "nombre": "Cuenta Bruno",
+    "email": "{{emailQA}}",
+    "password": "PruebaQA-Otter-01!",
+    "respuesta1": "Luna",
+    "respuesta2": "Uva"
+  }
+}
+
+script:pre-request {
+  bru.setVar("emailQA", "bruno-otter-" + Date.now() + "@example.test");
+}
+
+tests {
+  test("HTTP 201", () => expect(res.getStatus()).to.equal(201));
+}

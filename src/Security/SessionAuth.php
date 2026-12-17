@@ -21,10 +21,11 @@ final class SessionAuth
         session_start();
     }
 
-    public static function login(string $userId): void
+    public static function login(string $userId, ?string $version = null): void
     {
         session_regenerate_id(true);
         $_SESSION['user_id'] = $userId;
+        $_SESSION['version_sesion'] = $version;
     }
 
     public static function logout(): void

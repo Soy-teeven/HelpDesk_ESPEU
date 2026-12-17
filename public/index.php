@@ -47,7 +47,7 @@ $auth = new AuthController($app['users']);
 $assets = new AssetController($app['assets'], $app['qrCodes'], $app['tickets']);
 $tickets = new TicketController($app['tickets'], $app['assets'], $app['users'], $app['sla']);
 $requireUser = static function () use ($auth): array {
-    $user = $auth->current($_SESSION['user_id'] ?? null);
+    $user = $auth->current($_SESSION['user_id'] ?? null, $_SESSION['version_sesion'] ?? null);
     if ($user === null) {
         JsonResponse::send(['error' => 'No autenticado.'], 401);
     }
@@ -129,8 +129,20 @@ try {
         JsonResponse::send(['user' => $auth->login(Request::json())]);
     }
 
+    if ($path === '/api/auth/configurar-recuperacion' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $user = $requireUser();
+        $auth->configureRecovery($user['id'], Request::json());
+        JsonResponse::send(['message' => 'Preguntas de seguridad guardadas.']);
+    }
+
+    if ($path === '/api/auth/recuperar' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $auth->recover(Request::json());
+        SessionAuth::logout();
+        JsonResponse::send(['message' => 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.']);
+    }
+
     if ($path === '/api/auth/me' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-        $user = $auth->current($_SESSION['user_id'] ?? null);
+        $user = $auth->current($_SESSION['user_id'] ?? null, $_SESSION['version_sesion'] ?? null);
         if ($user === null) {
             JsonResponse::send(['error' => 'No autenticado.'], 401);
         }

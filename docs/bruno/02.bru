@@ -1,0 +1,15 @@
+meta {
+  name: Tickets sin sesión
+  type: http
+  seq: 2
+}
+
+get {
+  url: http://127.0.0.1:8000/api/tickets
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 401", () => expect(res.getStatus()).to.equal(401));
+}

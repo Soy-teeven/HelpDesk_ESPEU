@@ -22,7 +22,7 @@ final class AuthController
         $email = Request::text($data, 'email');
         $password = Request::text($data, 'password');
 
-        $id = $this->users->create($name, $email, $password);
+        $id = $this->users->create($name, $email, $password, recovery: $this->recoveryHashes($data));
         SessionAuth::login($id);
 
         return ['id' => $id, 'nombre' => trim($name), 'email' => mb_strtolower($email), 'rol' => 'usuario'];
@@ -40,22 +40,77 @@ final class AuthController
             throw new InvalidArgumentException('Credenciales inválidas.');
         }
 
-        SessionAuth::login((string) $user->_id);
+        SessionAuth::login((string) $user->_id, $user->versionSesion ?? null);
         return self::serialize($user);
     }
 
-    public function current(?string $userId): ?array
+    public function current(?string $userId, ?string $version = null): ?array
     {
         if ($userId === null) {
             return null;
         }
 
         $user = $this->users->findById($userId);
-        if ($user === null || !($user->activo ?? false)) {
+        if ($user === null || !($user->activo ?? false) || ($user->versionSesion ?? null) !== $version) {
             return null;
         }
 
         return self::serialize($user);
+    }
+
+    public function configureRecovery(string $id, array $data): void
+    {
+        $user = $this->users->findById($id);
+        $password = Request::text($data, 'passwordActual');
+        if ($user === null || !password_verify($password, $user->passwordHash)) {
+            throw new InvalidArgumentException('La contraseña actual es incorrecta.');
+        }
+        if (!$this->users->configureRecovery($user, $this->recoveryHashes($data))) {
+            throw new InvalidArgumentException('Vuelve a iniciar sesión antes de configurar la recuperación.');
+        }
+    }
+
+    public function recover(array $data): void
+    {
+        $email = trim(Request::text($data, 'email'));
+        $password = Request::text($data, 'password');
+        UserRepository::validatePassword($password);
+        [$first, $second] = $this->recoveryAnswers($data);
+
+        $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? $this->users->reserveRecoveryAttempt($email) : null;
+        if ($user !== null) {
+            $firstMatches = password_verify($first, $user->recuperacion->respuesta1Hash);
+            $secondMatches = password_verify($second, $user->recuperacion->respuesta2Hash);
+            if ($firstMatches && $secondMatches && $this->users->resetPassword($user, $password)) {
+                return;
+            }
+        }
+        throw new InvalidArgumentException('No se pudo comprobar la información de recuperación. Si se agotaron los intentos, vuelve a probar en 15 minutos.');
+    }
+
+    private function recoveryHashes(array $data): array
+    {
+        [$first, $second] = $this->recoveryAnswers($data);
+        if ($first === $second) {
+            throw new InvalidArgumentException('Usa dos respuestas diferentes.');
+        }
+        return [
+            'respuesta1Hash' => password_hash($first, PASSWORD_DEFAULT),
+            'respuesta2Hash' => password_hash($second, PASSWORD_DEFAULT),
+        ];
+    }
+
+    private function recoveryAnswers(array $data): array
+    {
+        $answers = [];
+        foreach (['respuesta1', 'respuesta2'] as $field) {
+            $answer = mb_strtolower(trim(Request::text($data, $field)));
+            if (mb_strlen($answer) < 2 || strlen($answer) > 72) {
+                throw new InvalidArgumentException('Cada respuesta debe tener al menos 2 caracteres y no superar 72 bytes.');
+            }
+            $answers[] = $answer;
+        }
+        return $answers;
     }
 
     /** @return list<array{id: string, nombre: string, email: string, rol: string}> */

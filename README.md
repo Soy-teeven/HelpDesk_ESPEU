@@ -37,10 +37,19 @@ Bootstrap se sirve desde el proyecto. Chart.js y html5-qrcode requieren acceso a
 php scripts/create_admin.php "Tu nombre" correo@ejemplo.com "UnaClaveSegura123!"
 ```
 
+## Recuperar contraseña
+
+Al registrarte, responde las dos preguntas de seguridad. Las cuentas existentes pueden añadirlas o cambiarlas desde el candado de la barra de cuenta, previa confirmación de la contraseña actual. Para restablecerla, usa **Olvidé mi contraseña** e introduce el correo de tu cuenta, las dos respuestas y la contraseña nueva. El correo identifica la cuenta. Las respuestas se guardan como hashes, se admiten hasta cinco intentos por cuenta en 15 minutos y el cambio invalida las sesiones anteriores.
+
+## Pruebas con Bruno
+
+Abre `docs/bruno/` como colección en Bruno o ejecuta `bru run` desde esa carpeta con Bruno CLI instalado. La colección apunta a `http://127.0.0.1:8000`, crea una cuenta temporal en la base de desarrollo e incluye pruebas de permisos y recuperación.
+
 ## API disponible
 
 - `GET /api/health`: comprueba la conexión con MongoDB.
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
+- `POST /api/auth/configurar-recuperacion` con sesión y `POST /api/auth/recuperar` para restablecer la contraseña.
 - `GET|POST /api/activos`, `PUT|PATCH|DELETE /api/activos/{id}`, `GET /api/activos?codigo=...`.
 - `GET|POST /api/tickets`, `GET|PATCH /api/tickets/{id}`, `POST /api/tickets/{id}/comentarios`.
 

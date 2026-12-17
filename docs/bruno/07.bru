@@ -1,0 +1,24 @@
+meta {
+  name: Rechazar respuesta incorrecta
+  type: http
+  seq: 7
+}
+
+post {
+  url: http://127.0.0.1:8000/api/auth/recuperar
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{emailQA}}",
+    "password": "PruebaQA-Otter-02!",
+    "respuesta1": "Luna",
+    "respuesta2": "Respuesta errónea"
+  }
+}
+
+tests {
+  test("HTTP 422", () => expect(res.getStatus()).to.equal(422));
+}

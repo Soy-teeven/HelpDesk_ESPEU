@@ -1,0 +1,22 @@
+meta {
+  name: Rechazar contraseña anterior
+  type: http
+  seq: 10
+}
+
+post {
+  url: http://127.0.0.1:8000/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{emailQA}}",
+    "password": "PruebaQA-Otter-01!"
+  }
+}
+
+tests {
+  test("HTTP 422", () => expect(res.getStatus()).to.equal(422));
+}

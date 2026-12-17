@@ -61,7 +61,8 @@ function showApp() {
   selectView(admin ? 'overview' : 'tickets');
   loadAssets();
 }
-function showAuth() { $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; $('#overview-content').hidden = true; $('#overview-recent').replaceChildren(); $('#overview-status').textContent = ''; state.assets = []; state.tickets = []; historyRequest++; assetHistory.hidden = true; assetHistory.replaceChildren(); resetAssetForm(); $('#ticket-form').reset(); $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
+function showAuth() {
+  bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#login-pane"]')).show(); $('#auth-view').classList.remove('d-none'); $('#app-view').classList.add('d-none'); $('#nav-user').textContent = ''; $('#overview-content').hidden = true; $('#overview-recent').replaceChildren(); $('#overview-status').textContent = ''; state.assets = []; state.tickets = []; historyRequest++; assetHistory.hidden = true; assetHistory.replaceChildren(); resetAssetForm(); $('#ticket-form').reset(); $('#ticket-filters').reset(); $('#ticket-count').textContent = ''; $('#ticket-list').innerHTML = ''; $('#asset-list').innerHTML = ''; $('#ticket-detail').innerHTML = ''; dashboardCharts.splice(0).forEach((chart) => chart.destroy()); selectView('tickets'); }
 function selectView(view) {
   if (view === 'overview' && state.user?.rol !== 'administrador') return;
   document.querySelectorAll('[data-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.panel !== view)); document.querySelectorAll('[data-view]').forEach((tab) => {
@@ -182,14 +183,43 @@ for (const [form, endpoint, message] of [
 ]) {
   $(form).addEventListener('submit', async (event) => {
     event.preventDefault();
-    const data = formData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = formData(form);
     try {
       const response = await api(`api/auth/${endpoint}`, { method: 'POST', body: JSON.stringify(data) });
       state.user = response.user;
+      form.reset();
       showApp();
       notice(message);
     } catch (error) {
       notice(error.message, 'danger');
+    }
+  });
+}
+for (const [id, endpoint] of [
+  ['recovery-settings', 'configurar-recuperacion'],
+  ['recover-modal', 'recuperar'],
+]) {
+  const dialog = $('#' + id);
+  const form = dialog.querySelector('form');
+  dialog.addEventListener('hidden.bs.modal', () => form.reset());
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      const result = await api(`api/auth/${endpoint}`, {
+        method: 'POST',
+        body: JSON.stringify(formData(form)),
+      });
+      form.reset();
+      bootstrap.Modal.getInstance(dialog)?.hide();
+      notice(result.message);
+    } catch (error) {
+      notice(error.message, 'danger');
+    } finally {
+      submit.disabled = false;
     }
   });
 }

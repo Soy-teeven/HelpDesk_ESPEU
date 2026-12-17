@@ -1,0 +1,16 @@
+meta {
+  name: Listar tickets propios
+  type: http
+  seq: 4
+}
+
+get {
+  url: http://127.0.0.1:8000/api/tickets
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 200", () => expect(res.getStatus()).to.equal(200));
+  test("Cuenta nueva sin tickets", () => expect(res.getBody().tickets).to.have.lengthOf(0));
+}

@@ -1,0 +1,16 @@
+meta {
+  name: Consultar sesión sin exponer respuestas
+  type: http
+  seq: 6
+}
+
+get {
+  url: http://127.0.0.1:8000/api/auth/me
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 200", () => expect(res.getStatus()).to.equal(200));
+  test("La sesión no devuelve datos de recuperación", () => expect(res.getBody().user).not.to.have.property("recuperacion"));
+}

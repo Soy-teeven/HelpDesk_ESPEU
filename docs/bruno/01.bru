@@ -1,0 +1,16 @@
+meta {
+  name: Estado de la API
+  type: http
+  seq: 1
+}
+
+get {
+  url: http://127.0.0.1:8000/api/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 200", () => expect(res.getStatus()).to.equal(200));
+  test("MongoDB disponible", () => expect(res.getBody().database).to.equal(true));
+}
