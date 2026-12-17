@@ -51,14 +51,17 @@ final class TicketRepository
         return (string) $this->collection->insertOne($ticket)->getInsertedId();
     }
 
-    public function update(string $id, array $changes, array $unset = [], ?array $history = null): bool
+    public function update(string $id, array $changes, array $unset = [], ?array $history = null, ?array $comment = null): bool
     {
         $operation = ['$set' => $changes];
         if ($unset !== []) {
             $operation['$unset'] = array_fill_keys($unset, '');
         }
         if ($history !== null) {
-            $operation['$push'] = ['historialSla' => $history];
+            $operation['$push']['historialSla'] = $history;
+        }
+        if ($comment !== null) {
+            $operation['$push']['comentarios'] = $comment;
         }
         return $this->collection->updateOne(
             ['_id' => new ObjectId($id)],

@@ -141,7 +141,7 @@ async function openTicket(id) {
   const ticket = (await api(`api/tickets/${id}`)).ticket;
   const technicians = staff() ? (await api('api/usuarios/tecnicos')).users : [];
   const detail = $('#ticket-detail');
-  detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div>${staff() ? `<form id="ticket-update-form" class="border p-3 mb-3"><input type="hidden" name="id" value="${ticket.id}"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div><button class="btn btn-primary btn-sm mt-3">Guardar cambios</button></form>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><form id="comment-form"><input type="hidden" name="id" value="${ticket.id}"><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="Añadir comentario" required minlength="2" maxlength="2000"></textarea><button class="btn btn-outline-primary btn-sm">Guardar comentario</button></form>`;
+  detail.innerHTML = `<div class="d-flex justify-content-between gap-2"><div><div class="text-secondary small">${escapeHtml(ticket.codigo)} · ${escapeHtml(ticket.activo.codigo)}</div><h3 class="h5">${escapeHtml(ticket.titulo)}</h3></div><span class="badge text-bg-${ticket.sla.semaforo === 'rojo' ? 'danger' : ticket.sla.semaforo === 'amarillo' ? 'warning' : 'success'} align-self-start">SLA ${ticket.sla.semaforo}</span></div><p>${escapeHtml(ticket.descripcion)}</p><div class="row small mb-3"><div class="col-md-6"><strong>Reportó:</strong> ${escapeHtml(ticket.reportero.nombre)}</div><div class="col-md-6"><strong>Técnico:</strong> ${escapeHtml(ticket.tecnico?.nombre || 'Sin asignar')}</div></div><form id="ticket-followup-form" data-ticket-id="${ticket.id}">${staff() ? `<div id="ticket-update-fields" class="border p-3 mb-3"><div class="row g-2"><div class="col-md-4"><label class="form-label small">Estado</label><select class="form-select" name="estado">${['abierto','en_proceso','resuelto','cerrado'].map((value) => `<option value="${value}" ${ticket.estado === value ? 'selected' : ''}>${value.replace('_',' ')}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Prioridad</label><select class="form-select" name="prioridad">${['baja','media','alta','critica'].map((value) => `<option value="${value}" ${ticket.prioridad === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label small">Asignar a</label><select class="form-select" name="tecnicoId"><option value="">Sin cambios</option>${technicians.map((user) => `<option value="${user.id}" ${ticket.tecnico?.id === user.id ? 'selected' : ''}>${escapeHtml(user.nombre)} (${user.rol})</option>`).join('')}</select></div></div></div>` : ''}<h4 class="h6">Seguimiento</h4><div class="vstack gap-2 mb-3">${ticket.comentarios.length ? ticket.comentarios.map((comment) => `<div class="comment-box p-2"><strong class="small">${escapeHtml(comment.autor.nombre)}</strong><div>${escapeHtml(comment.mensaje)}</div><small class="text-secondary">${new Date(comment.creadoEn).toLocaleString()}</small></div>`).join('') : '<p class="text-secondary small">Aún no hay comentarios.</p>'}</div><textarea name="mensaje" class="form-control mb-2" rows="2" placeholder="${staff() ? 'Añadir comentario (opcional)' : 'Añadir comentario'}" ${staff() ? '' : 'required'} minlength="2" maxlength="2000"></textarea><button type="submit" class="btn btn-primary btn-sm">${staff() ? 'Guardar seguimiento' : 'Guardar comentario'}</button></form>`;
   const oldBadge = detail.querySelector(':scope > div:first-child > .badge'); if (oldBadge) oldBadge.outerHTML = ticketIndicators(ticket);
   addFloatingLabels(detail);
   $('#ticket-modal')._modal ??= new bootstrap.Modal('#ticket-modal'); $('#ticket-modal')._modal.show();
@@ -205,7 +205,42 @@ for (const list of document.querySelectorAll('#ticket-list, #overview-recent')) 
     if (ticket) openTicket(ticket.dataset.ticketId).catch((error) => notice(error.message, 'danger'));
   });
 }
-$('#ticket-detail').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.target; try { const data = formData(form); if (form.id === 'comment-form') { await api(`api/tickets/${data.id}/comentarios`, { method: 'POST', body: JSON.stringify({ mensaje: data.mensaje }) }); } else { if (!data.tecnicoId) delete data.tecnicoId; await api(`api/tickets/${data.id}`, { method: 'PATCH', body: JSON.stringify(data) }); } await loadTickets(); await openTicket(data.id); notice('Ticket actualizado.'); } catch (error) { notice(error.message, 'danger'); } });
+$('#ticket-detail').addEventListener('submit', async (event) => {
+  const form = event.target;
+  if (form.id !== 'ticket-followup-form') return;
+  event.preventDefault();
+  const submit = form.querySelector('button[type="submit"]');
+  if (submit.disabled) return;
+  const data = formData(form);
+  const id = form.dataset.ticketId;
+  const canUpdate = staff();
+  data.mensaje = data.mensaje.trim();
+  if (canUpdate && !data.mensaje) delete data.mensaje;
+  if (!data.tecnicoId) delete data.tecnicoId;
+
+  submit.disabled = true;
+  try {
+    await api(canUpdate ? `api/tickets/${id}` : `api/tickets/${id}/comentarios`, {
+      method: canUpdate ? 'PATCH' : 'POST',
+      body: JSON.stringify(data),
+    });
+  } catch (error) {
+    submit.disabled = false;
+    notice(error.message, 'danger');
+    return;
+  }
+  form.elements.mensaje.value = '';
+  try {
+    await loadTickets();
+    if (!$('#overview-content').closest('[data-panel]').classList.contains('d-none')) await loadOverview();
+    if (form.isConnected && $('#ticket-modal').classList.contains('show')) await openTicket(id);
+    notice(canUpdate ? 'Seguimiento guardado.' : 'Comentario guardado.');
+  } catch (error) {
+    notice('Se guardó el seguimiento. No se pudo actualizar la vista.', 'warning');
+  } finally {
+    submit.disabled = false;
+  }
+});
 $('#app-tabs').addEventListener('click', (event) => { const button = event.target.closest('[data-view]');
   if (!button) return;
   selectView(button.dataset.view);

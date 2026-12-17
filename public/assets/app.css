@@ -26,6 +26,14 @@
 body, body *, body *::before, body *::after { border-radius: 0 !important; }
 #alert-box { padding: 1rem 1.25rem 0; }
 #alert-box:empty { display: none; }
+body:has(.modal.show) main #alert-box {
+  position: fixed;
+  inset: 0 0 auto auto;
+  width: min(100%, 28rem);
+  margin-right: 0;
+  z-index: 1070;
+}
+
 main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
   display: flex;
   flex-direction: column;
@@ -77,7 +85,7 @@ main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
   .app-menu { position: fixed; inset: 0 0 0 auto; width: var(--sidebar-width); }
   .app-menu-header { display: none; }
   .app-menu .app-sidebar { min-height: 100%; }
-  main:has(#app-view:not(.d-none)) #alert-box { margin-right: var(--sidebar-width); }
+  body:not(:has(.modal.show)) main:has(#app-view:not(.d-none)) #alert-box { margin-right: var(--sidebar-width); }
 }
 
 .dashboard-panel { display: flex; flex-direction: column; gap: .75rem; }
@@ -94,7 +102,7 @@ main:has(#auth-view:not(.d-none)):not(:has(#mobile-link-view:not(.d-none))) {
     min-height: calc(100vh - 2 * var(--content-padding));
     min-height: calc(100dvh - 2 * var(--content-padding));
   }
-  main:has(#app-view:not(.d-none) :is(.dashboard-panel, [data-panel="new-ticket"]):not(.d-none)) #alert-box {
+  body:not(:has(.modal.show)) main:has(#app-view:not(.d-none) :is(.dashboard-panel, [data-panel="new-ticket"]):not(.d-none)) #alert-box {
     position: fixed;
     inset: auto calc(var(--sidebar-width) + var(--bs-gutter-x, 1.25rem)) 0 auto;
     width: min(28rem, calc(100% - var(--sidebar-width)));

@@ -93,10 +93,10 @@ final class TicketController
     }
 
     /** @param array<string, mixed> $data */
-    public function update(string $id, array $data): array
+    public function update(string $id, array $data, ?array $user = null): array
     {
-        if (array_intersect_key($data, array_flip(['estado', 'prioridad', 'tecnicoId'])) === []) {
-            throw new InvalidArgumentException('Indica el estado, la prioridad o el técnico a actualizar.');
+        if (array_intersect_key($data, array_flip(['estado', 'prioridad', 'tecnicoId', 'mensaje'])) === []) {
+            throw new InvalidArgumentException('Indica el estado, la prioridad, el técnico o un comentario.');
         }
 
         $ticket = $this->tickets->findById($id);
@@ -155,7 +155,14 @@ final class TicketController
             $changes['tecnico'] = ['id' => (string) $tech->_id, 'nombre' => $tech->nombre, 'email' => $tech->email];
         }
 
-        $this->tickets->update($id, $changes, $unset, $history);
+        $comment = null;
+        if (array_key_exists('mensaje', $data)) {
+            if ($user === null) {
+                throw new InvalidArgumentException('El comentario requiere un autor.');
+            }
+            $comment = $this->comment(Request::text($data, 'mensaje'), $user, $now);
+        }
+        $this->tickets->update($id, $changes, $unset, $history, $comment);
         $updated = $this->tickets->findById($id);
         return $this->serialize($updated);
     }
@@ -167,18 +174,23 @@ final class TicketController
         if ($ticket === null || !$this->canAccess($ticket, $user)) {
             throw new InvalidArgumentException('Ticket no encontrado.');
         }
+        $this->tickets->addComment($id, $this->comment($body, $user, new UTCDateTime()));
+
+        return $this->serialize($this->tickets->findById($id));
+    }
+
+    private function comment(string $body, array $user, UTCDateTime $createdAt): array
+    {
         $body = trim($body);
         if (mb_strlen($body) < 2 || mb_strlen($body) > 2000 || !preg_match('/[\p{L}\p{N}]/u', $body)) {
             throw new InvalidArgumentException('El comentario debe contener entre 2 y 2000 caracteres válidos.');
         }
 
-        $this->tickets->addComment($id, [
+        return [
             'autor' => ['id' => $user['id'], 'nombre' => $user['nombre'], 'rol' => $user['rol']],
             'mensaje' => $body,
-            'creadoEn' => new UTCDateTime(),
-        ]);
-
-        return $this->serialize($this->tickets->findById($id));
+            'creadoEn' => $createdAt,
+        ];
     }
 
     /** @param array{id: string, rol: string} $user */

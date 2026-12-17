@@ -205,8 +205,8 @@ try {
             JsonResponse::send(['ticket' => $ticket]);
         }
         if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['PUT', 'PATCH'], true)) {
-            $requireStaff();
-            JsonResponse::send(['ticket' => $tickets->update($matches[1], Request::json())]);
+            $user = $requireStaff();
+            JsonResponse::send(['ticket' => $tickets->update($matches[1], Request::json(), $user)]);
         }
     }
 
