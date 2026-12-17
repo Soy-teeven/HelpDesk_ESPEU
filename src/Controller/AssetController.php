@@ -1,5 +1,7 @@
 <?php
 
+// Aplica las reglas de los equipos y coordina su almacenamiento y sus códigos QR.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Controller;

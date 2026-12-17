@@ -1,5 +1,7 @@
 <?php
 
+// Envía respuestas de la API en JSON con el código HTTP indicado.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Http;

@@ -1,5 +1,7 @@
 <?php
 
+// Define los plazos por prioridad y calcula el vencimiento y semáforo de los tickets activos.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Service;

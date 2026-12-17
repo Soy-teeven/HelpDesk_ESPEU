@@ -2,6 +2,8 @@
 
 Sistema web de Mesa de Ayuda y gestión de tickets TI con MongoDB, SLA, QR y reportes PDF.
 
+Para preparar la explicación del código, consulta la [guía del flujo para la defensa](docs/FLUJO_DEFENSA.md).
+
 ## Requisito de continuidad
 
 Antes de realizar cambios, consulta la memoria local de Obsidian del proyecto si tu equipo te la ha compartido.

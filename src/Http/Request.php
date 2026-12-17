@@ -1,5 +1,7 @@
 <?php
 
+// Lee solicitudes JSON y comprueba los tipos de texto antes de procesarlos.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Http;
@@ -12,6 +14,7 @@ final class Request
     /** @return array<string, mixed> */
     public static function json(): array
     {
+        // Se limita el cuerpo antes de decodificarlo para no aceptar solicitudes JSON excesivamente grandes.
         $limit = 128 * 1024;
         $raw = file_get_contents('php://input', false, null, 0, $limit + 1);
         if ($raw === false || strlen($raw) > $limit) {

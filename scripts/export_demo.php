@@ -1,5 +1,7 @@
 <?php
 
+// Exporta solo documentos de demostración a una carpeta nueva, en MongoDB Extended JSON.
+
 declare(strict_types=1);
 
 use MongoDB\BSON\Document;

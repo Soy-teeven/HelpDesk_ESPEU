@@ -1,5 +1,7 @@
 <?php
 
+// Centraliza las consultas y operaciones de la colección de activos de MongoDB.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Repository;
@@ -15,6 +17,7 @@ final class AssetRepository
     public function __construct(MongoConnection $connection)
     {
         $this->collection = $connection->database()->selectCollection('activos');
+        // El índice único protege el código aunque dos solicitudes intenten registrarlo a la vez.
         $this->collection->createIndex(['codigo' => 1], ['unique' => true]);
     }
 

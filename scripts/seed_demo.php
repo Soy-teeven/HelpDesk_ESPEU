@@ -1,5 +1,7 @@
 <?php
 
+// Carga datos de demostración; repetirlo reemplaza los registros marcados como semilla.
+
 declare(strict_types=1);
 
 use HelpDesk\Service\SlaService;

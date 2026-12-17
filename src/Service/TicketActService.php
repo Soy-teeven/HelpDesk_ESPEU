@@ -1,5 +1,7 @@
 <?php
 
+// Construye el acta de cierre a partir de los datos del ticket y la convierte a PDF con dompdf.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Service;
@@ -10,6 +12,7 @@ final class TicketActService
 {
     public function render(array $ticket, ?string $qr): string
     {
+        // Los datos del usuario se escapan antes de insertarlos en el HTML que dompdf renderiza.
         $escape = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $comments = '';
         foreach ($ticket['comentarios'] as $comment) {
@@ -21,6 +24,7 @@ final class TicketActService
             . ($qr ? '<img class="qr" src="' . $escape($qr) . '" alt="Código QR del equipo">' : '<p>QR no disponible.</p>')
             . '<p><strong>Incidencia:</strong> ' . $escape($ticket['titulo']) . '<br>' . nl2br($escape($ticket['descripcion'])) . '</p><h2>Historial de seguimiento</h2>' . ($comments ? '<ul>' . $comments . '</ul>' : '<p>Sin comentarios.</p>')
             . '<p class="firma">Firma o espacio de conformidad</p>';
+        // El HTML incluye incidencia, equipo, QR e historial; dompdf devuelve los bytes del PDF.
         $pdf = new Dompdf();
         $pdf->loadHtml($html, 'UTF-8');
         $pdf->setPaper('A4');

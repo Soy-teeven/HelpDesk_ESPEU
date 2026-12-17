@@ -1,5 +1,7 @@
 <?php
 
+// Coordina las incidencias, sus permisos, comentarios y cambios de estado o prioridad.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Controller;
@@ -42,6 +44,7 @@ final class TicketController
         }
         $this->sla->hoursFor($priority);
 
+        // El ticket incorpora una copia del activo y comentarios anidados en un solo documento MongoDB.
         $createdAt = new UTCDateTime();
         $ticket = [
             'codigo' => $this->newCode(),
@@ -130,6 +133,7 @@ final class TicketController
                 $changes['venceEn'] = $this->sla->dueAt($ticket->creadoEn, $priority);
             }
         }
+        // Al finalizar, se guarda el resultado del SLA; al reabrir, se conserva el historial y se limpia el resultado vigente.
         $isFinished = in_array($newState, ['resuelto', 'cerrado'], true);
         if (!$wasFinished && $isFinished) {
             $dueAt = $changes['venceEn'] ?? $ticket->venceEn;

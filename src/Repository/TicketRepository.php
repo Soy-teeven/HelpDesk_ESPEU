@@ -1,5 +1,7 @@
 <?php
 
+// Centraliza las consultas y actualizaciones de la colección de tickets de MongoDB.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Repository;

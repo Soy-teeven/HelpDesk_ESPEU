@@ -1,5 +1,7 @@
 <?php
 
+// Administra la sesión del usuario y la cookie que la identifica.
+
 declare(strict_types=1);
 
 namespace HelpDesk\Security;
